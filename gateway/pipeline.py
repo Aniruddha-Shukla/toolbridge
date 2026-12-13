@@ -15,7 +15,9 @@ allowed, refused or failed.
 
 import logging
 import time
-from dataclasses import dataclass
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass, field
 
 from jsonschema import Draft202012Validator, FormatChecker
 
@@ -39,6 +41,23 @@ def access_of(tool: ToolDefinition) -> str:
 
 
 @dataclass
+class StageTimer:
+    """Milliseconds spent in each pipeline stage of one call, for the Phase 8 latency
+    report (evals/latency.py). Stages: policy (incl. argument checks), approval_request,
+    execute (the target system), masking, audit."""
+
+    stages: dict[str, float] = field(default_factory=dict)
+
+    @contextmanager
+    def stage(self, name: str) -> Iterator[None]:
+        started = time.perf_counter()
+        try:
+            yield
+        finally:
+            self.stages[name] = self.stages.get(name, 0.0) + elapsed_ms(started)
+
+
+@dataclass
 class Pipeline:
     registry: Registry
     # One read-only connector per system (Postgres: tb_reader; ERPNext: the reader API
@@ -48,6 +67,9 @@ class Pipeline:
     approvals: Approvals
     audit: AuditLog
     masker: PiiMasker
+    # Called after every call with (tool name, {stage: ms, "total": ms}). None in
+    # production; the latency benchmark sets it to collect timings.
+    on_timings: Callable[[str, dict[str, float]], None] | None = None
 
     def is_allowed(self, caller: Caller, tool_name: str) -> bool:
         """Unknown tool or no matching policy rule -> False (default-deny)."""
@@ -62,16 +84,20 @@ class Pipeline:
 
     def run_call(self, caller: Caller, tool_name: str, arguments: dict) -> dict:
         record = AuditRecord(caller.user, caller.role, tool_name, arguments)
+        timer = StageTimer()
         started = time.perf_counter()
         try:
-            result = self._run(caller, tool_name, arguments, record)
+            result = self._run(caller, tool_name, arguments, record, timer)
             # 5. PII masking. If it fails, the exception below is raised instead: an
             # unmasked result is never returned by mistake.
-            return self.mask_for(caller, result, tool_name)
+            with timer.stage("masking"):
+                return self.mask_for(caller, result, tool_name)
         except ToolCallError as error:
             record.error = str(error)
             # Error messages can quote argument values, so they are masked as well.
-            raise ToolCallError(self.mask_for(caller, str(error), tool_name)) from None
+            with timer.stage("masking"):
+                message = self.mask_for(caller, str(error), tool_name)
+            raise ToolCallError(message) from None
         except Exception as error:
             record.status = "error"
             record.error = f"{type(error).__name__}: {error}"
@@ -80,7 +106,10 @@ class Pipeline:
             record.latency_ms = round(elapsed_ms(started))
             # If this write fails, its exception replaces the result: a call that cannot
             # be audited does not succeed (fail closed).
-            self.audit.write(record)
+            with timer.stage("audit"):
+                self.audit.write(record)
+            if self.on_timings is not None:
+                self.on_timings(tool_name, {**timer.stages, "total": elapsed_ms(started)})
 
     def mask_for(self, caller: Caller, value, tool_name: str):
         """`value` with PII masked, unless the caller's role is in unmasked_pii_roles."""
@@ -92,25 +121,22 @@ class Pipeline:
         logger.info("pii masking for %s took %.2f ms", tool_name, elapsed_ms(started))
         return masked
 
-    def _run(self, caller: Caller, tool_name: str, arguments: dict, record: AuditRecord):
-        # 2. policy (default-deny). An unknown tool is refused the same way.
-        tool = self.registry.tools.get(tool_name)
-        if tool is not None:
-            record.access = access_of(tool)
-        if not self.is_allowed(caller, tool_name):
-            record.decision, record.status = "denied", "refused"
-            if tool is None:
-                raise ToolCallError(f"Unknown tool: {tool_name}")
-            raise ToolCallError(f"Role {caller.role!r} may not call {tool_name}")
-        record.decision = "allowed"
-
-        check_arguments(tool, arguments)  # raises ToolCallError; status stays "error"
-        arguments = with_defaults(tool, arguments)
+    def _run(
+        self,
+        caller: Caller,
+        tool_name: str,
+        arguments: dict,
+        record: AuditRecord,
+        timer: StageTimer,
+    ):
+        with timer.stage("policy"):
+            tool, arguments = self._check(caller, tool_name, arguments, record)
 
         # 3. approvals: a write only creates a pending request with a dry-run preview.
         if tool.write:
             try:
-                pending = self.approvals.request(caller, tool, arguments)
+                with timer.stage("approval_request"):
+                    pending = self.approvals.request(caller, tool, arguments)
             except NoSuchRow as error:
                 raise ToolCallError(str(error)) from error
             record.decision, record.status = "pending_approval", "ok"
@@ -123,9 +149,26 @@ class Pipeline:
             }
 
         # 4. execute a read with the system's read-only service account.
-        rows = self.readers[tool.system].run_read(tool.binding, arguments)
+        with timer.stage("execute"):
+            rows = self.readers[tool.system].run_read(tool.binding, arguments)
         record.status = "ok"
         return {"row_count": len(rows), "rows": rows}
+
+    def _check(self, caller: Caller, tool_name: str, arguments: dict, record: AuditRecord):
+        """2. policy (default-deny), then the arguments against the tool's schema.
+        Returns the tool and the arguments with schema defaults filled in."""
+        tool = self.registry.tools.get(tool_name)
+        if tool is not None:
+            record.access = access_of(tool)
+        if not self.is_allowed(caller, tool_name):
+            record.decision, record.status = "denied", "refused"
+            if tool is None:
+                raise ToolCallError(f"Unknown tool: {tool_name}")
+            raise ToolCallError(f"Role {caller.role!r} may not call {tool_name}")
+        record.decision = "allowed"
+
+        check_arguments(tool, arguments)  # raises ToolCallError; status stays "error"
+        return tool, with_defaults(tool, arguments)
 
 
 def elapsed_ms(started: float) -> float:

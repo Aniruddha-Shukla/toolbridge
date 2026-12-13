@@ -1,0 +1,79 @@
+{
+  "date": "2026-12-13T16:22:54+00:00",
+  "machine": "Darwin arm64, Python 3.12.15",
+  "calls_per_way": 200,
+  "warm_up_calls": 20,
+  "concurrency": 1,
+  "calls_per_second": {
+    "direct": 320.5,
+    "pipeline": 117.4,
+    "mcp_http": 81.8
+  },
+  "role": "viewer (results masked)",
+  "workload": [
+    "demo_search_customers",
+    "demo_get_customers_by_id",
+    "demo_search_orders",
+    "demo_get_products_by_id",
+    "demo_search_products"
+  ],
+  "direct": {
+    "p50_ms": 2.46,
+    "p95_ms": 5.62,
+    "mean_ms": 3.12,
+    "max_ms": 33.11
+  },
+  "pipeline_stages": {
+    "policy": {
+      "p50_ms": 0.08,
+      "p95_ms": 0.12,
+      "mean_ms": 0.08,
+      "max_ms": 0.38
+    },
+    "execute": {
+      "p50_ms": 2.14,
+      "p95_ms": 3.76,
+      "mean_ms": 2.32,
+      "max_ms": 6.47
+    },
+    "masking": {
+      "p50_ms": 1.57,
+      "p95_ms": 12.7,
+      "mean_ms": 3.49,
+      "max_ms": 16.11
+    },
+    "audit": {
+      "p50_ms": 2.34,
+      "p95_ms": 4.22,
+      "mean_ms": 2.6,
+      "max_ms": 10.1
+    },
+    "total": {
+      "p50_ms": 6.16,
+      "p95_ms": 18.91,
+      "mean_ms": 8.51,
+      "max_ms": 25.99
+    }
+  },
+  "pipeline_overhead": {
+    "p50_ms": 4.01,
+    "p95_ms": 16.13,
+    "mean_ms": 6.19,
+    "max_ms": 22.18
+  },
+  "mcp_http": {
+    "p50_ms": 9.5,
+    "p95_ms": 22.98,
+    "mean_ms": 12.23,
+    "max_ms": 87.98
+  },
+  "mcp_http_overhead_vs_direct": {
+    "p50_ms": 7.04,
+    "p95_ms": 17.36
+  },
+  "target_p95_overhead_ms": 50,
+  "meets_target": {
+    "pipeline": true,
+    "mcp_http": true
+  }
+}
