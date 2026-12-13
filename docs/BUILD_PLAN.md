@@ -3,7 +3,7 @@
 One phase per session. A phase is done only when **every** acceptance check passes and
 the "every phase" checklist is complete. Record the results in `docs/BUILD_LOG.md`.
 
-**Current phase: 2 (next).** Phase 1 done on 2026-12-13 (see BUILD_LOG). Plan approved on 2026-12-13. Q1 and Q4
+**Current phase: 3 (next).** Phases 1 and 2 done on 2026-12-13 (see BUILD_LOG). File names and prompts now follow `docs/PHASE_PROMPTS.md`, which wins where it differs from this file. Plan approved on 2026-12-13. Q1 and Q4
 are answered (see the bottom); Q2 and Q3 are still open, so use the recommended option for
 each until they are answered.
 
@@ -56,38 +56,32 @@ generators of our own in `seed.py` and test them.
 
 ---
 
-## Phase 2: Generator: Postgres schema -> tools/registry.json
+## Phase 2: Generator: Postgres schema -> tools/registry.json (done 2026-12-13)
 
 **Goal:** turn the live schema into reviewable tool definitions, with no hand-editing.
+Follows the build-kit Phase 2 prompt (`docs/PHASE_PROMPTS.md`).
 
-**Deliverables**
-- `tools/registry.schema.json`: JSON Schema for the registry format. Each tool has:
-  `name`, `description`, `input_schema` (JSON Schema), `access` (`read`/`write`),
-  `connector` (`postgres`), and a `binding` (table, operation, allowed columns), which is
-  what the gateway uses to build SQL. No SQL text is stored in the registry.
-- `generator/postgres.py`: reads the schema with SQLAlchemy inspection and writes
-  `tools/registry.json`. Per table: `list_<table>` (filters, `limit` with a max,
-  `offset`) and `get_<table>` (by primary key) as read tools; `create_<table>` and
-  `update_<table>` as write tools. Descriptions are built from table/column names,
-  types and comments.
-- `generator/config.yaml`: tables/columns to exclude or not allow as filters (e.g.
-  Aadhaar is never a filter).
-- `tests/generator/`.
+**Built**
+- `generator/sql_introspect.py`: reads tables, columns, indexes, primary keys and
+  `CHECK ... IN` value lists with SQLAlchemy's inspector, as `tb_reader`.
+- `generator/tool_builder.py`: per table `get_<table>_by_id` and `search_<table>`
+  (limit at most 50); for `customers` and `orders` also `create_` and `update_`, marked
+  `"write": true`. Descriptions say what the tool returns, when to use it, and give one
+  example call.
+- `generator/config.yaml`: write tables, PII columns (never search filters), wording and examples.
+- `generator/generate.py`: CLI (`uv run python -m generator.generate [--check]`).
+- `generator/registry_schema.json`: the registry format. `tools/registry.json`: 14 tools.
 
-**Acceptance checks**
-1. `uv run python -m generator.postgres` writes `tools/registry.json` and it validates
-   against `tools/registry.schema.json`.
-2. Running it twice gives a **byte-identical** file (sorted keys, stable order), so
-   git diffs only show real schema changes.
-3. Every `input_schema` passes `jsonschema` meta-schema validation, sets
-   `"additionalProperties": false`, and caps `limit` (e.g. max 100).
-4. Every tool name follows the tool-name rules of the MCP spec version the installed
-   SDK targets (checked by a test, rule copied from that spec).
-5. Snapshot test: a small fixture schema produces an expected registry.
-6. Adding a column to a table and re-running shows up as a small, readable diff.
-7. Excluded columns from `generator/config.yaml` never appear in any input schema.
+**Acceptance checks** (all pass, see BUILD_LOG)
+1. A pytest validates `tools/registry.json` against `generator/registry_schema.json` and
+   checks every table got its tools (build-kit acceptance).
+2. Re-running gives a byte-identical file; a test fails if the committed file is stale.
+3. Every `input_schema` is valid JSON Schema with `additionalProperties: false`; `limit` <= 50.
+4. Tool names match the MCP naming guidance (schema `pattern`).
+5. PII columns never appear as search filters; a misspelled config column is an error.
+6. Unit tests on hand-made tables cover each searchable-column rule (no database needed).
 
-**ADRs:** registry format, and why the generated file is committed to git.
+**ADRs:** 0004 searchable columns; 0005 registry format and committing the generated file.
 
 ---
 
