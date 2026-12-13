@@ -75,23 +75,43 @@ def test_only_admin_approves(policy):
         assert not policy.can_approve(role)
 
 
+# A valid start of a policy file, so each broken case below is broken for one reason only.
+HEADER = "approver_roles: [admin]\nunmasked_pii_roles: []\n"
+
 BROKEN_POLICIES = {
     "empty file": "",
     "not yaml": "rules: [",
-    "no rules key": "approver_roles: [admin]",
-    "empty rules": "approver_roles: [admin]\nrules: []",
-    "unknown top-level key": "approver_roles: [admin]\nrules: []\ndefault: allow",
-    "typo in a rule key": "approver_roles: [admin]\nrules:\n"
-    "  - {role: viewer, acess: read, tools: ['*']}",
-    "unknown access": "approver_roles: [admin]\nrules:\n"
-    "  - {role: viewer, access: delete, tools: ['*']}",
-    "tools not a list": "approver_roles: [admin]\nrules:\n"
-    "  - {role: viewer, access: read, tools: '*'}",
-    "empty tools": "approver_roles: [admin]\nrules:\n  - {role: viewer, access: read, tools: []}",
-    "missing role": "approver_roles: [admin]\nrules:\n  - {access: read, tools: ['*']}",
-    "approver_roles not a list": "approver_roles: admin\nrules:\n"
+    "no rules key": HEADER,
+    "empty rules": HEADER + "rules: []",
+    "unknown top-level key": HEADER + "rules:\n  - {role: viewer, access: read, tools: ['*']}\n"
+    "default: allow",
+    "typo in a rule key": HEADER + "rules:\n  - {role: viewer, acess: read, tools: ['*']}",
+    "unknown access": HEADER + "rules:\n  - {role: viewer, access: delete, tools: ['*']}",
+    "tools not a list": HEADER + "rules:\n  - {role: viewer, access: read, tools: '*'}",
+    "empty tools": HEADER + "rules:\n  - {role: viewer, access: read, tools: []}",
+    "missing role": HEADER + "rules:\n  - {access: read, tools: ['*']}",
+    "approver_roles not a list": "approver_roles: admin\nunmasked_pii_roles: []\nrules:\n"
     "  - {role: viewer, access: read, tools: ['*']}",
+    "no unmasked_pii_roles key": "approver_roles: [admin]\nrules:\n"
+    "  - {role: viewer, access: read, tools: ['*']}",
+    "unmasked_pii_roles not a list": "approver_roles: [admin]\nunmasked_pii_roles: admin\n"
+    "rules:\n  - {role: viewer, access: read, tools: ['*']}",
 }
+
+
+def test_header_plus_one_rule_is_valid(tmp_path):
+    """Guards the cases above: they must fail because of their one change, not the header."""
+    path = tmp_path / "policies.yaml"
+    path.write_text(HEADER + "rules:\n  - {role: viewer, access: read, tools: ['*']}")
+    policy = load_policy(path)
+    assert policy.is_allowed("viewer", "search_orders", "read")
+    assert not policy.can_see_unmasked_pii("admin")
+
+
+def test_only_admin_sees_unmasked_pii(policy):
+    assert policy.can_see_unmasked_pii("admin")
+    for role in ["viewer", "sales", "intern", "", "Admin"]:
+        assert not policy.can_see_unmasked_pii(role)
 
 
 @pytest.mark.parametrize("content", BROKEN_POLICIES.values(), ids=BROKEN_POLICIES.keys())
