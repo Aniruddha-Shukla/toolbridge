@@ -61,14 +61,22 @@ def test_writer_can_insert_and_update_orders(writer_conn):
     writer_conn.execute("UPDATE orders SET status = 'confirmed' WHERE id = %s", (order_id,))
 
 
+def test_writer_can_update_customers(writer_conn):
+    writer_conn.execute("UPDATE customers SET city = 'Hunsur' WHERE id = 1")
+
+
+# The write tools only touch customers and orders (generator/config.yaml write_tables).
 @pytest.mark.parametrize(
     "statement",
     [
         "DELETE FROM orders WHERE id = 1",
-        "UPDATE customers SET city = 'Mysuru' WHERE id = 1",
+        "DELETE FROM customers WHERE id = 1",
         "UPDATE products SET unit_price = 1 WHERE id = 1",
+        "UPDATE invoices SET status = 'paid' WHERE id = 1",
+        "INSERT INTO order_items (order_id, product_id, quantity, unit_price, line_total) "
+        "VALUES (1, 1, 1, 1, 1)",
     ],
 )
-def test_writer_cannot_delete_or_change_customers_and_products(writer_conn, statement):
+def test_writer_cannot_delete_or_touch_tables_without_write_tools(writer_conn, statement):
     with pytest.raises(psycopg.errors.InsufficientPrivilege):
         writer_conn.execute(statement)
