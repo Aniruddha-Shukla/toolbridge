@@ -6,21 +6,34 @@ from .env. Tests replace `client` with a fake object, so they never call the API
 
 Every request uses temperature 0 and a fixed seed, so a rerun gives (nearly) the same
 answers, and a capped output size, so a run's cost has a known upper bound.
+
+Two API errors are handled here, because they say nothing about the descriptions:
+- 429 (quota used up): stop the whole run at once. A free-tier key allows only a few
+  requests per model per day; carrying on would score dozens of tasks as "wrong".
+- 503 (model overloaded): wait and try again, at most twice. Every attempt counts
+  towards the call limit.
 """
 
 import os
+import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from dotenv import load_dotenv
 from google import genai
-from google.genai import types
+from google.genai import errors, types
 
 MAX_OUTPUT_TOKENS = 1024  # per request; thinking models count their thinking in this too
 SEED = 0
+RETRY_WAITS = [10, 30]  # seconds to wait before the 2nd and 3rd try after a 503
 
 
 class SpendLimitReached(RuntimeError):
     """A run tried to make more API calls than its --max-calls allows."""
+
+
+class QuotaExhausted(RuntimeError):
+    """The API refused a request because the key's quota is used up (HTTP 429)."""
 
 
 def model_settings() -> tuple[str, str]:
@@ -52,6 +65,7 @@ class Gemini:
     model: str
     max_calls: int
     calls_made: int = field(default=0)
+    sleep: Callable[[float], None] = field(default=time.sleep)  # tests pass a no-op
 
     @classmethod
     def from_env(cls, max_calls: int) -> "Gemini":
@@ -59,12 +73,20 @@ class Gemini:
         return cls(genai.Client(api_key=api_key), model, max_calls)
 
     def _generate(self, contents: str, config: types.GenerateContentConfig):
-        if self.calls_made >= self.max_calls:
-            raise SpendLimitReached(f"Stopped at the limit of {self.max_calls} API calls")
-        self.calls_made += 1
-        return self.client.models.generate_content(
-            model=self.model, contents=contents, config=config
-        )
+        for wait in [*RETRY_WAITS, None]:
+            if self.calls_made >= self.max_calls:
+                raise SpendLimitReached(f"Stopped at the limit of {self.max_calls} API calls")
+            self.calls_made += 1
+            try:
+                return self.client.models.generate_content(
+                    model=self.model, contents=contents, config=config
+                )
+            except errors.APIError as error:
+                if error.code == 429:
+                    raise QuotaExhausted(str(error)) from error
+                if error.code != 503 or wait is None:
+                    raise
+                self.sleep(wait)
 
     def choose_tool(
         self, request: str, instructions: str, tools: list[types.FunctionDeclaration]

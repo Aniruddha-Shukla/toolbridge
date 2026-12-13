@@ -120,3 +120,31 @@ def test_requests_use_temperature_0_a_forced_tool_call_and_the_real_schemas(
     assert config.automatic_function_calling.disable is True
     sent = {d.name: d.parameters_json_schema for d in config.tools[0].function_declarations}
     assert sent == {tool["name"]: tool["input_schema"] for tool in tools}
+
+
+def api_error(code: int):
+    from google.genai import errors
+
+    return errors.APIError(code, {"error": {"code": code, "message": "x", "status": "S"}})
+
+
+def test_quota_exhausted_stops_the_whole_run(fake_client, tasks, tools):
+    from evals.gemini import QuotaExhausted
+
+    answers = perfect_answers(tasks)
+    answers[tasks[3]["request"]] = api_error(429)
+    client = fake_client(answers)
+    with pytest.raises(QuotaExhausted):
+        evaluate(Gemini(client, "m", 50), tasks, tools, repeats=1)
+    assert len(client.models.requests) == 4  # stopped at the 4th task, no more calls
+
+
+def test_an_overloaded_model_is_retried_and_each_try_counts(fake_client, tasks, tools):
+    answers = perfect_answers(tasks)
+    answers[tasks[0]["request"]] = api_error(503)  # fails on every try
+    waits = []
+    model = Gemini(fake_client(answers), "m", 60, sleep=waits.append)
+    report = evaluate(model, tasks, tools, repeats=1)
+    assert waits == [10, 30]
+    assert report["api_calls"] == 52 and report["complete"] is False
+    assert report["records"][0]["error"].startswith("APIError: 503")

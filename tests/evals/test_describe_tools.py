@@ -66,3 +66,12 @@ def test_overrides_are_merged_and_load_back(tmp_path, tools):
     registry = {"tools": json.loads(json.dumps(tools))}
     apply_overrides(registry, overrides)  # valid for the real registry
     assert path.read_text().startswith("# Tool descriptions that replace")
+
+
+def test_results_with_api_errors_are_refused(tmp_path, results):
+    from generator.describe_tools import main
+
+    results["complete"] = False
+    path = tmp_path / "before.json"
+    path.write_text(json.dumps(results))
+    assert main(["--results", str(path)]) == 1

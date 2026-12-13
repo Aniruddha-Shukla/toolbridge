@@ -135,7 +135,11 @@ def main(argv: list[str] | None = None) -> int:
     if not args.results.exists():
         print(f"No {args.results}. Run first: uv run python -m evals.run_evals --out before")
         return 1
-    failures = dev_failures(json.loads(args.results.read_text(encoding="utf-8")))
+    results = json.loads(args.results.read_text(encoding="utf-8"))
+    if not results.get("complete"):
+        print(f"{args.results} has API errors; rerun the eval before rewriting anything.")
+        return 1
+    failures = dev_failures(results)
     if not failures:
         print("No dev failures: nothing to rewrite.")
         return 0

@@ -12,7 +12,9 @@ The model must answer with one tool call; nothing is executed. Scores (ADR 0011)
   tool accuracy: the called tool is the expected one
   args accuracy: the tool is right AND every expected key argument has the expected value
                  (text compared ignoring case and extra spaces; other arguments ignored)
-Dev and held-out scores are always reported separately.
+Dev and held-out scores are always reported separately. A run that hits the key's quota
+stops at once and writes nothing; a run with any other API error is marked incomplete,
+and generator/describe_tools.py refuses to use it.
 """
 
 import argparse
@@ -25,7 +27,7 @@ from pathlib import Path
 
 import yaml
 
-from evals.gemini import Gemini, SpendLimitReached, declarations, list_models
+from evals.gemini import Gemini, QuotaExhausted, SpendLimitReached, declarations, list_models
 from gateway.mcp_server import INSTRUCTIONS
 
 EVALS_DIR = Path(__file__).parent
@@ -75,7 +77,7 @@ def args_match(expected: dict, actual: dict) -> bool:
 def run_tasks(model: Gemini, tasks: list[dict], tools: list[dict], repeat: int = 1) -> list[dict]:
     tool_declarations = declarations(tools)
     records = []
-    for task in tasks:
+    for number, task in enumerate(tasks, 1):
         record = {
             "id": task["id"],
             "split": task["split"],
@@ -88,8 +90,8 @@ def run_tasks(model: Gemini, tasks: list[dict], tools: list[dict], repeat: int =
         try:
             chosen, arguments = model.choose_tool(task["request"], INSTRUCTIONS, tool_declarations)
             record["error"] = None
-        except SpendLimitReached:
-            raise
+        except (SpendLimitReached, QuotaExhausted):
+            raise  # stop the whole run: these say nothing about the descriptions
         except Exception as error:  # an API error scores as a miss, and is listed
             chosen, arguments = None, {}
             record["error"] = f"{type(error).__name__}: {error}"[:300]
@@ -98,6 +100,8 @@ def run_tasks(model: Gemini, tasks: list[dict], tools: list[dict], repeat: int =
         record["tool_ok"] = chosen == task["tool"]
         record["args_ok"] = record["tool_ok"] and args_match(task["args"], arguments)
         records.append(record)
+        outcome = "error" if record["error"] else "ok" if record["args_ok"] else "miss"
+        print(f"  [{number}/{len(tasks)}] task {task['id']}: {outcome}", file=sys.stderr)
     return records
 
 
@@ -169,6 +173,8 @@ def evaluate(model: Gemini, tasks: list[dict], tools: list[dict], repeats: int) 
         "temperature": 0,
         "repeats": repeats,
         "api_calls": model.calls_made,
+        # False if any request failed with an API error: not usable as a baseline.
+        "complete": not any(record["error"] for record in records),
         "descriptions": descriptions_fingerprint(tools),
         "scores": per_repeat[0] if repeats == 1 else spread(per_repeat),
         "per_repeat": per_repeat,
@@ -192,7 +198,7 @@ def print_report(report: dict) -> None:
             print(f"  {name}: mean {values['mean']} (min {values['min']}, max {values['max']})")
     errors = sum(1 for record in report["records"] if record["error"])
     if errors:
-        print(f"  {errors} API errors (scored as misses; see the records)")
+        print(f"  INCOMPLETE: {errors} API errors, scored as misses (see the records)")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -216,7 +222,11 @@ def main(argv: list[str] | None = None) -> int:
         print(f"API calls, limit {args.max_calls}; {len(tools)} tools declared. Nothing sent.")
         return 0
 
-    report = evaluate(Gemini.from_env(args.max_calls), tasks, tools, args.repeats)
+    try:
+        report = evaluate(Gemini.from_env(args.max_calls), tasks, tools, args.repeats)
+    except (SpendLimitReached, QuotaExhausted) as error:
+        print(f"Stopped, nothing written: {str(error)[:600]}", file=sys.stderr)
+        return 1
     print_report(report)
     RESULTS_DIR.mkdir(exist_ok=True)
     path = RESULTS_DIR / f"{args.out}.json"
