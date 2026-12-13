@@ -19,6 +19,13 @@ def print_json(value) -> None:
     print(json.dumps(value, indent=2, default=str, ensure_ascii=False))
 
 
+def shown_to(caller, gateway, value):
+    """Requests and results hold real PII; mask it unless the policy lets this role see it."""
+    if gateway.policy.can_see_unmasked_pii(caller.role):
+        return value
+    return gateway.masker.mask_value(value)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="List, approve or reject pending writes. "
@@ -44,17 +51,18 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         if args.command in ("list", "show"):
-            # Requests hold unmasked arguments, so only approvers may read them.
+            # Only approvers may read requests (and masked unless the policy says otherwise).
             if not gateway.policy.can_approve(caller.role):
                 raise ApprovalError(f"Role {caller.role!r} may not view approvals")
             if args.command == "list":
-                print_json(gateway.approvals.list_pending())
+                result = gateway.approvals.list_pending()
             else:
-                print_json(gateway.approvals.get(args.approval_id))
+                result = gateway.approvals.get(args.approval_id)
         elif args.command == "approve":
-            print_json(gateway.approvals.approve(caller, args.approval_id))
+            result = gateway.approvals.approve(caller, args.approval_id)
         else:
-            print_json(gateway.approvals.reject(caller, args.approval_id))
+            result = gateway.approvals.reject(caller, args.approval_id)
+        print_json(shown_to(caller, gateway, result))
     except ApprovalError as error:
         print(f"Refused: {error}", file=sys.stderr)
         return 1

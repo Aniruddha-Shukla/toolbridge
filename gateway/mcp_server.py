@@ -30,6 +30,8 @@ INSTRUCTIONS = (
     "(customers, products, orders, order items, invoices). Use search_* tools to find rows, "
     "then get_*_by_id for one row. create_*/update_* tools never change data directly: they "
     "return a pending approval with a preview, which an admin must approve. "
+    "Personal data is masked for most roles and keeps only a hint, e.g. Aadhaar "
+    "'XXXX XXXX 8901', phone '+91XXXXXX5678': you cannot search by these values. "
     "All data is fake demo data."
 )
 
@@ -82,7 +84,7 @@ def build_mcp_server(pipeline: Pipeline) -> Server:
 
     return Server(
         "toolbridge",
-        version="0.4.0",
+        version="0.5.0",
         instructions=INSTRUCTIONS,
         on_list_tools=list_tools,
         on_call_tool=call_tool,

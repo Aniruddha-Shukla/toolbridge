@@ -5,42 +5,29 @@ gateway.approvals (approve/reject) and the API-key gate in gateway.main (unauthe
 requests). Rows go to the gateway's own database as tb_gateway, which can insert audit
 rows but never change or delete them.
 
-Arguments are redacted before they are stored. This is a simple first version: values of
-arguments named like PII columns are hidden, and anything that looks like an Aadhaar,
-PAN, Indian mobile number or email inside other text is hidden too. Phase 5 replaces it
-with the Presidio-based masking in gateway/pii.
+Arguments are redacted before they are stored, with the same masker as tool results
+(gateway.pii.masking): values of arguments named like PII columns are hidden completely,
+and Aadhaar, PAN, Indian mobile numbers and emails inside any other text are masked.
+Error text is masked too. This applies to every role: unmasked_pii_roles in the policy
+only changes what a caller sees, never what is stored.
 """
 
-import re
 from dataclasses import dataclass
 
 from sqlalchemy import Engine, insert
 
 from gateway.db import audit_log
+from gateway.pii.masking import PiiMasker
 
 REDACTED = "[REDACTED]"
 
 # Argument names that always hold personal data (the PII columns in generator/config.yaml).
+# Hidden completely, even if the value is not a well-formed number the masker would find
+# (e.g. a mistyped phone number is still someone's phone number).
 PII_ARGUMENT_NAMES = {"phone", "email", "pan", "aadhaar"}
 
-# Patterns for PII inside free text, e.g. a search term like "call +919812345678".
-# Order matters: the phone pattern runs first, because "+91" plus 10 digits is also
-# 12 digits in a row, which the Aadhaar pattern would otherwise take (leaving the "+").
-PII_PATTERNS = [
-    re.compile(r"\+91[\s-]?[6-9]\d{9}\b|\b[6-9]\d{9}\b"),  # Indian mobile number
-    re.compile(r"\b\d{4}\s?\d{4}\s?\d{4}\b"),  # Aadhaar-like: 12 digits, maybe 4-4-4
-    re.compile(r"\b[A-Za-z]{5}\d{4}[A-Za-z]\b"),  # PAN
-    re.compile(r"\b[\w.+-]+@[\w-]+(\.[\w-]+)+\b"),  # email
-]
 
-
-def redact_text(text: str) -> str:
-    for pattern in PII_PATTERNS:
-        text = pattern.sub(REDACTED, text)
-    return text
-
-
-def redact_arguments(arguments: dict | None) -> dict | None:
+def redact_arguments(arguments: dict | None, masker: PiiMasker) -> dict | None:
     """A copy of the arguments that is safe to store in the audit log."""
     if arguments is None:
         return None
@@ -48,10 +35,8 @@ def redact_arguments(arguments: dict | None) -> dict | None:
     for name, value in arguments.items():
         if name in PII_ARGUMENT_NAMES:
             redacted[name] = REDACTED
-        elif isinstance(value, str):
-            redacted[name] = redact_text(value)
         else:
-            redacted[name] = value  # numbers, booleans: ids and limits, not PII
+            redacted[name] = masker.mask_value(value)  # strings masked; ids, limits kept
     return redacted
 
 
@@ -76,8 +61,9 @@ class AuditRecord:
 
 
 class AuditLog:
-    def __init__(self, engine: Engine):
+    def __init__(self, engine: Engine, masker: PiiMasker):
         self.engine = engine
+        self.masker = masker
 
     def write(self, record: AuditRecord) -> None:
         values = {
@@ -85,13 +71,13 @@ class AuditLog:
             "role": record.role,
             "tool": record.tool,
             "access": record.access,
-            "arguments": redact_arguments(record.arguments),
+            "arguments": redact_arguments(record.arguments, self.masker),
             "decision": record.decision,
             "status": record.status,
             "approval_id": record.approval_id,
             "latency_ms": record.latency_ms,
             # Error text can quote argument values (e.g. a database error), so redact it too.
-            "error": redact_text(record.error)[:1000] if record.error else None,
+            "error": self.masker.mask_text(record.error)[:1000] if record.error else None,
         }
         with self.engine.begin() as connection:
             connection.execute(insert(audit_log).values(**values))

@@ -90,7 +90,7 @@ def test_arguments_are_redacted_in_the_audit_log(gw, callers, audit_rows):
     stored = audit_rows()[0]["arguments"]
     for name in ["phone", "email", "pan", "aadhaar"]:
         assert stored[name] == REDACTED
-    assert stored["business_name"] == f"Call {REDACTED} Traders"  # PII inside free text
+    assert stored["business_name"] == "Call +91XXXXXX5678 Traders"  # PII inside free text
     assert stored["city"] == "Mandya"  # not PII, kept for the audit trail
     # The approval keeps the real values: the approved write needs them.
     assert gw.approvals.get(result["approval_id"])["arguments"]["aadhaar"] == "012345678901"
@@ -99,21 +99,26 @@ def test_arguments_are_redacted_in_the_audit_log(gw, callers, audit_rows):
 @pytest.mark.parametrize(
     ("text", "expected"),
     [
-        ("aadhaar 0123 4567 8901 here", f"aadhaar {REDACTED} here"),
-        ("pan abcpk1234f", f"pan {REDACTED}"),
-        ("mail a.b@example.com now", f"mail {REDACTED} now"),
-        ("call 9876543210", f"call {REDACTED}"),
-        ("call +91 9876543210 or +91-9876543210", f"call {REDACTED} or {REDACTED}"),
+        ("aadhaar 0123 4567 8906 here", "aadhaar XXXX XXXX 8906 here"),
+        ("pan abcpk1234f", "pan XXXXXX234f"),
+        ("mail a.b@example.com now", "mail a***@example.com now"),
+        ("call 9876543210", "call XXXXXX3210"),
+        ("call +91 9876543210 or +91-9876543210", "call +91XXXXXX3210 or +91XXXXXX3210"),
         ("order 345 for Mandya", "order 345 for Mandya"),
     ],
 )
-def test_redaction_of_free_text(text, expected):
-    assert redact_arguments({"note": text}) == {"note": expected}
+def test_pii_in_free_text_arguments_is_masked(masker, text, expected):
+    assert redact_arguments({"note": text}, masker) == {"note": expected}
 
 
-def test_numbers_and_missing_arguments_are_kept():
-    assert redact_arguments({"id": 7, "limit": 5}) == {"id": 7, "limit": 5}
-    assert redact_arguments(None) is None
+def test_pii_argument_names_are_hidden_even_when_malformed(masker):
+    """A mistyped phone number is not found by the masker, but it is still a phone number."""
+    assert redact_arguments({"phone": "98765"}, masker) == {"phone": REDACTED}
+
+
+def test_numbers_and_missing_arguments_are_kept(masker):
+    assert redact_arguments({"id": 7, "limit": 5}, masker) == {"id": 7, "limit": 5}
+    assert redact_arguments(None, masker) is None
 
 
 @pytest.mark.parametrize(
