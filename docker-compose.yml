@@ -1,0 +1,28 @@
+# One Postgres 16 container holding two databases:
+#   customer_demo - the fake "customer system" (demo_db/schema.sql + demo_db/seed.py)
+#   toolbridge    - the gateway's own data (audit_log, approvals; from Phase 4)
+# Values in ${...} come from .env (docker compose reads it automatically).
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: ${POSTGRES_ADMIN_USER:?set POSTGRES_ADMIN_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?set POSTGRES_ADMIN_PASSWORD in .env}
+      POSTGRES_DB: toolbridge
+    ports:
+      # Bind to localhost only, so the database is not reachable from the network.
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./demo_db/initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # -h 127.0.0.1 (TCP, not the Unix socket): during first-time init Postgres only
+      # listens on the socket, so this check passes only once init has finished.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d customer_demo"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  pgdata:

@@ -1,0 +1,21 @@
+# Secrets: real values live only in .env (see .env.example for the list).
+.env
+.env.*
+!.env.example
+
+# Python and tool caches
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# Database dumps never go in git
+*.dump
+*.sql.gz
+*.backup
+
+# OS / editor noise
+.DS_Store
+.idea/
+.vscode/

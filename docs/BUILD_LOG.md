@@ -26,4 +26,82 @@ Append one entry per session: date, what changed, how it was verified, open issu
   Aadhaar/PAN generation, which write tools to generate, targets, git init) are not
   answered yet; the recommended options apply until they are, except git init.
 - Mermaid diagrams not yet checked in a renderer (GitHub or mermaid.live).
-- The folder is not a git repository yet.
+- The folder is not a git repository yet. (Done on 2026-12-13 after the user said yes to
+  Q4: `git init` on branch `main`, first commit `b3036be`.)
+
+---
+
+## 2026-12-13: Phase 1, demo database, Docker Compose and seed script
+
+**What changed**
+- `pyproject.toml` (Python `>=3.12,<3.13`, virtual project, pytest and ruff config),
+  `.python-version` (3.12), `uv.lock`, `.gitignore`, `.env.example`, short `README.md`.
+- Dependencies, and why: `psycopg[binary]` 3.3.10 (Postgres driver; binary wheel so no
+  local libpq is needed), `faker` 40.69.0 (fake `en_IN` data), `python-dotenv` 1.2.4 (load
+  `.env`). Dev: `pytest` 9.2.0, `ruff` 0.17.7.
+- **SQLAlchemy not added yet** (the plan lists it for Phase 1): nothing in Phase 1 uses it;
+  the seed uses psycopg directly. Per CLAUDE.md ("add a dependency only when needed") it
+  is added in Phase 2, where the generator uses SQLAlchemy inspection.
+- `docker-compose.yml`: `postgres:16`, healthcheck (`pg_isready` over TCP, so it only
+  passes after init has finished), named volume `pgdata`, port published on
+  `127.0.0.1` only. `demo_db/initdb/01-create-databases.sql` creates `customer_demo` and
+  revokes `CONNECT` from `PUBLIC` on `customer_demo`, `toolbridge` and `postgres`.
+- `demo_db/schema.sql`: `customers`, `products`, `orders`, `order_items`, `invoices` with
+  PK/FK/NOT NULL/UNIQUE/CHECK constraints (format CHECKs on phone, email, PAN, Aadhaar;
+  `line_total = quantity * unit_price`; `paid_on` set iff paid). Roles `tb_reader`
+  (SELECT only) and `tb_writer` (SELECT; INSERT/UPDATE on orders, order_items, invoices;
+  no DELETE).
+- `demo_db/seed.py`: resets the schema, sets role passwords from `.env`, loads Faker
+  `en_IN` data with fixed seed 2026 and a fixed date window (Dec 2025 to Nov 2026).
+  Own generators for phone, PAN, Aadhaar (0/1-leading, Verhoeff check digit), and
+  `@example.com` emails. Sizes configurable: `--customers --products --orders --seed`
+  (defaults 200 / 100 / 1000, per the Phase 1 build-kit prompt; the plan said 60 products).
+  Runs both as `python -m demo_db.seed` and `python demo_db/seed.py`.
+- `demo_db/verhoeff.py`: Verhoeff check digit, so fake Aadhaar values pass Phase 5's
+  checksum-based recognizer while still starting with 0/1.
+- `demo_db/db.py`: connection helpers (`connect_as_admin`, `connect_as_role`).
+- Tests: `tests/demo_db/` (`test_seed.py`, `test_data_integrity.py`, `test_roles.py`,
+  `test_verhoeff.py`, `conftest.py`) and `tests/test_no_secrets.py`. pytest uses `--import-mode=importlib` so
+  `tests/demo_db` cannot shadow the real `demo_db` package.
+- ADRs: `0002-two-databases-and-least-privilege-roles.md`, `0003-fake-pii-values.md`.
+  Q1 answered: never-issued leading digit plus a valid Verhoeff check digit.
+- `docs/ARCHITECTURE.md` status and where-things-live table updated; BUILD_PLAN current
+  phase set to 2.
+
+**How it was verified** (acceptance checks 1-6)
+1. `docker compose down -v && docker compose up -d` from an empty volume, then
+   `docker compose ps` shows `postgres:16 ... Up (healthy)`.
+2. `uv run python -m demo_db.seed` run twice (and `uv run python demo_db/seed.py` once):
+   all print customers 200, products 100, orders 1000, order_items 3009, invoices 627. `test_seed_twice_gives_same_counts_and_same_data`
+   also compares an md5 of every row of every table across two seeds: identical.
+3. Sizes: 200 / 100 / 1000 / 3009 (target "about 3,000") / one invoice per delivered order
+   (`test_one_invoice_per_delivered_order`). Every order has at least one item
+   (`test_every_order_has_at_least_one_item`); `test_seed_runs_as_a_plain_script` runs
+   `python demo_db/seed.py`.
+4. `test_data_integrity.py`: every FK resolves and the 4 FK constraints exist; every invoice
+   total equals the sum of its line totals; every phone/email/PAN/Aadhaar matches its regex
+   and every Aadhaar passes the Verhoeff check (`test_verhoeff.py` covers the algorithm:
+   published examples, every single-digit typo and neighbour swap caught);
+   all emails end in `@example.com`; the DB rejects an Aadhaar starting with 2 and a
+   gmail.com address (CHECK violations).
+5. `test_roles.py`: `tb_reader` SELECTs all 5 tables; INSERT, UPDATE, DELETE, TRUNCATE, DROP
+   and CREATE TABLE each raise `InsufficientPrivilege`; it cannot connect to `toolbridge`.
+   `tb_writer` can insert/update orders (rolled back) but cannot DELETE or update
+   customers/products. Mutation check: appending `GRANT INSERT ON products TO tb_reader`
+   to schema.sql made the INSERT test fail; reverted.
+6. Passwords only in `.env` (random, git-ignored, mode 600). `tests/test_no_secrets.py`
+   checks that `.env` is in `.gitignore`, the passwords are not the placeholders, and no
+   password value appears in any project file. (It scans every
+   non-ignored file, so it also covers files not yet added to git.)
+- `uv run pytest`: 46 passed. `uv run ruff check .`: all checks passed.
+  `uv run ruff format --check .`: all files formatted.
+
+**Open issues**
+- Git: Phase 1 is committed on branch `phase-1` in small commits (not merged into `main`
+  or pushed from this session). `git check-ignore` confirms `.env` is ignored. The secrets
+  test could also check `git ls-files` later.
+- Q2 (which write tools) and Q3 (targets) still open. `tb_writer`'s grants assume Q2's
+  recommended short allowlist (orders, order_items, invoices); revisit in Phase 2.
+- PAN and phone values are random, not guaranteed unreal (ADR 0003).
+- Seeding takes about 5 s (one INSERT per customer and order, for clarity). Fine at this size.
+- Mermaid diagrams still not checked in a renderer.

@@ -1,7 +1,8 @@
 # ToolBridge architecture
 
-> Status: **planned**. No modules exist yet. The table at the bottom shows which phase
-> creates each one. Update this file whenever a module is added, moved or renamed.
+> Status: **Phase 1 built** (demo database, compose, seed). Everything else is planned;
+> the table at the bottom shows which phase creates each module. Update this file whenever
+> a module is added, moved or renamed.
 
 ## The big picture
 
@@ -88,8 +89,12 @@ sequenceDiagram
 
 | Concern | Path | Called by | Phase |
 |---|---|---|---|
-| Demo schema (tables, constraints, DB roles) | `demo_db/schema.sql` | `demo_db/seed.py`, Docker init | 1 |
-| Fake data seed (Faker `en_IN`) | `demo_db/seed.py` | developer, tests | 1 |
+| Postgres 16 container (both databases, healthcheck) | `docker-compose.yml` | developer (`docker compose up -d`) | 1 |
+| Create `customer_demo`, revoke default CONNECT | `demo_db/initdb/01-create-databases.sql` | Postgres container, first start only | 1 |
+| Demo schema (tables, constraints, `tb_reader`/`tb_writer` grants) | `demo_db/schema.sql` | `demo_db/seed.py` | 1 |
+| Fake data seed (Faker `en_IN`, fixed seed, resets first) | `demo_db/seed.py` | developer, `tests/demo_db` | 1 |
+| Connections to the demo databases from `.env` | `demo_db/db.py` | `demo_db/seed.py`, `tests/demo_db` | 1 |
+| Verhoeff check digit (last digit of Aadhaar) | `demo_db/verhoeff.py` | `demo_db/seed.py` (maybe `gateway/pii.py` in 5) | 1 |
 | Postgres -> tool definitions | `generator/postgres.py` | developer (CLI) | 2 |
 | Registry format (JSON Schema) | `tools/registry.schema.json` | generator, gateway on load | 2 |
 | Generated tool definitions | `tools/registry.json` | gateway on startup | 2 |
