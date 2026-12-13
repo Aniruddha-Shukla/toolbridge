@@ -1,0 +1,14 @@
+# Gateway users: name, role and the SHA-256 hash of their API key (never the key itself).
+# Read by gateway/auth.py. Add or replace a user with:
+#   uv run python -m gateway.auth new-key <user> --role viewer|sales|admin
+# which prints the new key once. All names are made-up demo users.
+users:
+- name: demo-viewer
+  role: viewer
+  key_sha256: ca4e54e5c4f43c4d3114fc53c1fdbff9ecefdb01fd9aee44e11c433d72aabf5f
+- name: demo-sales
+  role: sales
+  key_sha256: 186d1f2c822127efc1ea95f80d2355afd258340433aa6633f0fa6dfa36e67bb5
+- name: demo-admin
+  role: admin
+  key_sha256: 7a6c1158855ecf0e2745122f9d1d96a06b11442b074e8b6b774a06366a2f2452

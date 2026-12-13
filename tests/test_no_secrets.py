@@ -1,4 +1,6 @@
-"""Tests that no password from .env is written in any project file (Phase 1, check 6).
+"""Tests that no password or API key from .env is written in any project file.
+
+Phase 1 check 6, extended in Phase 4 to the gateway's password and the demo API keys.
 
 It scans every file except the ones .gitignore excludes (.env itself, .venv, caches),
 so it also catches a secret in a file that is not yet committed.
@@ -7,11 +9,12 @@ so it also catches a secret in a file that is not yet committed.
 from pathlib import Path
 
 import pytest
-
-from demo_db.db import require_env
+from dotenv import dotenv_values
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-SECRET_VARS = ["POSTGRES_ADMIN_PASSWORD", "TB_READER_PASSWORD", "TB_WRITER_PASSWORD"]
+ENV_VALUES = dotenv_values(PROJECT_ROOT / ".env")
+# Every .env variable whose name says it holds a password or a key.
+SECRET_VARS = sorted(name for name in ENV_VALUES if "PASSWORD" in name or "KEY" in name)
 SKIPPED_DIRS = {".venv", ".git", "__pycache__", ".pytest_cache", ".ruff_cache"}
 
 
@@ -30,9 +33,16 @@ def test_env_file_is_git_ignored():
     assert ".env" in ignored
 
 
+def test_the_expected_secrets_are_checked():
+    for name in ["POSTGRES_ADMIN_PASSWORD", "TB_READER_PASSWORD", "TB_WRITER_PASSWORD"]:
+        assert name in SECRET_VARS
+    assert "TB_GATEWAY_PASSWORD" in SECRET_VARS
+
+
 @pytest.mark.parametrize("env_var", SECRET_VARS)
-def test_password_does_not_appear_in_any_project_file(env_var):
-    secret = require_env(env_var)
+def test_secret_does_not_appear_in_any_project_file(env_var):
+    secret = ENV_VALUES[env_var]
+    assert secret, f"{env_var} is empty in .env"
     assert not secret.startswith("change-me"), f"{env_var} in .env is still the placeholder"
     for path in project_files():
         assert secret not in path.read_text(errors="ignore"), f"{env_var} found in {path}"
