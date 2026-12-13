@@ -1,7 +1,8 @@
 # ToolBridge architecture
 
-> Status: **Phases 1-3 built** (demo database; generator -> `tools/registry.json`; read-only
-> MCP gateway at `http://127.0.0.1:8000/mcp`). In Phase 3 the pipeline runs step 4 only. Everything else is planned;
+> Status: **Phases 1-4 built** (demo database; generator -> `tools/registry.json`; MCP
+> gateway at `http://127.0.0.1:8000/mcp` with API-key auth, default-deny policy, write
+> approvals and an append-only audit log). PII masking (step 5) arrives in Phase 5. Everything else is planned;
 > the table at the bottom shows which phase creates each module. Update this file whenever
 > a module is added, moved or renamed.
 
@@ -32,12 +33,11 @@ need to write anywhere there.
 ```mermaid
 flowchart TD
     A["AI agent / MCP client<br/>(e.g. Claude Code)"] -->|"POST /mcp<br/>header: Authorization: Bearer API-key"| B["FastAPI app<br/>gateway/main.py"]
-    B --> C["MCP server, Streamable HTTP<br/>gateway/mcp_server.py"]
+    B --> D{"1. auth: ApiKeyGate in main.py<br/>hash(key) -> user + role<br/>(gateway/auth.py)"}
+    D -->|"missing or unknown key"| R1["HTTP 401: unauthenticated"]
+    D -->|"ok: Caller on request.state"| C["MCP server, Streamable HTTP<br/>gateway/mcp_server.py"]
     C --> P["Pipeline<br/>gateway/pipeline.py"]
-
-    P --> D{"1. auth<br/>API key -> user + role"}
-    D -->|"unknown key"| R1["reject: unauthenticated"]
-    D -->|"ok"| E{"2. policy<br/>role x tool x read/write<br/>default-deny"}
+    P --> E{"2. policy<br/>role x tool x read/write<br/>default-deny"}
     E -->|"no matching allow rule"| R2["reject: denied"]
     E -->|"allowed, write tool"| G["3. approvals<br/>build dry-run preview,<br/>store pending approval"]
     G --> R3["return: approval id + preview"]
@@ -59,7 +59,15 @@ How to read it:
 
 - Steps 1 to 5 are checks or transformations, in a fixed order. Audit (step 6) is not
   "last in line": it runs on **every** exit path, including rejections and errors. In
-  code this is a `try/finally` in `pipeline.py`, so a crash cannot skip the audit row.
+  code this is a `try/finally` in `pipeline.py`, so a crash cannot skip the audit row;
+  the API-key gate writes the row for a 401 itself. If the audit row cannot be written,
+  the call fails (fail closed).
+- Step 1 happens at the HTTP edge, before MCP: an unauthenticated request never reaches
+  the MCP server. The pipeline receives a `Caller(user, role)`, never the key.
+- Four database roles, least privilege (ADRs 0002, 0009): `tb_reader` (SELECT, reads and
+  previews), `tb_writer` (INSERT/UPDATE on customers and orders, approved writes only),
+  `tb_gateway` (append-only `audit_log`, read/write `approvals`), and the admin (setup
+  scripts only).
 - The connector never sees the caller's API key or any request header. It connects with
   service credentials from `.env`, so the agent's identity never reaches the target system.
 - `mcp_server.py` is the only file that knows about the MCP SDK. The pipeline takes plain
@@ -73,16 +81,17 @@ sequenceDiagram
     participant Agent as Agent (role: sales)
     participant GW as Gateway pipeline
     participant DB as toolbridge DB
-    participant Approver as Approver (role: manager)
+    participant Approver as Approver (role: admin, via CLI)
     participant Target as customer_demo
 
     Agent->>GW: call update_orders(id=42, status="shipped")
-    GW->>Target: SELECT the rows the write would touch (read-only)
-    GW->>DB: INSERT approvals (status=pending, preview, args)
+    GW->>Target: SELECT the rows the write would touch (as tb_reader)
+    GW->>DB: INSERT approvals (status=pending, SQL + parameters + rows, args)
     GW-->>Agent: pending, approval_id=7, preview
-    Approver->>GW: approve 7 (must be a different user)
-    GW->>Target: run the write in a transaction (parameterised)
-    GW->>DB: UPDATE approvals SET status=executed
+    Approver->>GW: python -m gateway.approvals approve 7 (a different user)
+    GW->>DB: UPDATE approvals SET status=approved WHERE id=7 AND status=pending (the claim)
+    GW->>Target: run the write in one transaction (as tb_writer, parameterised)
+    GW->>DB: UPDATE approvals SET status=executed (or failed)
     Note over GW,DB: Each step above writes its own audit_log row
 ```
 
@@ -103,16 +112,18 @@ sequenceDiagram
 | Registry format (JSON Schema) | `generator/registry_schema.json` | generator, gateway on load | 2 |
 | Generated tool definitions | `tools/registry.json` | gateway on startup | 2 |
 | Load and validate the registry | `gateway/registry.py` | `gateway/main.py` | 3 |
-| FastAPI app, health check, mount MCP | `gateway/main.py` | uvicorn | 3 |
+| FastAPI app, health check, API-key gate, mount MCP | `gateway/main.py` | uvicorn | 3 (gate: 4) |
+| Build all gateway parts from settings | `gateway/wiring.py` | `gateway/main.py`, approvals CLI | 4 |
 | MCP server (only file that imports the MCP SDK) | `gateway/mcp_server.py` | `gateway/main.py` | 3 |
 | The call pipeline (steps 1-6 in order) | `gateway/pipeline.py` | `gateway/mcp_server.py` | 3 (grows in 4, 5) |
-| Postgres connector (parameterised SQL) | `connectors/postgres.py` | `gateway/pipeline.py`, approvals | 3 |
-| Settings from `.env` | `gateway/settings.py` | `gateway/main.py` | 3 |
-| Auth: API key -> user + role | `gateway/auth.py` + `config/users.yaml` | `gateway/pipeline.py` | 4 |
-| Policy: default-deny rules | `gateway/policy.py` + `config/policies.yaml` | `gateway/pipeline.py` | 4 |
-| Approvals and dry-run previews | `gateway/approvals.py` | `gateway/pipeline.py`, approval endpoint | 4 |
-| Audit log writer | `gateway/audit.py` | `gateway/pipeline.py` (in `finally`) | 4 |
-| Gateway DB tables (`audit_log`, `approvals`) | `gateway/db.py` | audit, approvals | 4 |
+| Postgres connector (parameterised reads, write previews, writes) | `connectors/postgres.py` | `gateway/pipeline.py`, `gateway/approvals` | 3 (writes: 4) |
+| Settings from `.env` | `gateway/settings.py` | `gateway/wiring.py` | 3 |
+| Auth: API key -> user + role; `new-key` CLI | `gateway/auth.py` + `config/users.yaml` | `gateway/main.py` (gate), approvals CLI | 4 |
+| Policy: default-deny rules, approver roles | `gateway/policy.py` + `config/policies.yaml` | `gateway/pipeline.py`, `gateway/approvals` | 4 |
+| Approvals: previews, run-once approve, reject | `gateway/approvals/__init__.py` | `gateway/pipeline.py`, approvals CLI | 4 |
+| Approvals CLI (`list`/`show`/`approve`/`reject`) | `gateway/approvals/__main__.py` | developer (`python -m gateway.approvals`) | 4 |
+| Audit log writer, argument redaction | `gateway/audit.py` | pipeline (in `finally`), approvals, API-key gate | 4 |
+| Gateway DB tables, `tb_gateway` role, setup CLI | `gateway/db.py` | audit, approvals; developer (`python -m gateway.db`) | 4 |
 | PII detection and masking (Presidio) | `gateway/pii/` | `gateway/pipeline.py`, `gateway/audit.py` | 5 |
 | PII precision/recall cases and scorer | `evals/pii_cases.yaml`, `evals/results/pii.json` | developer, CI | 5 |
 | Tool-selection tasks (35 dev / 15 held-out) | `evals/tasks.yaml` | `evals/run_evals.py` | 6 |

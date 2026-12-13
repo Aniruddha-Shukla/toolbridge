@@ -172,3 +172,76 @@ Append one entry per session: date, what changed, how it was verified, open issu
   only, localhost only.
 - No auth: anyone on this machine can call the gateway. Phase 4.
 - `tb_writer` grants still lack customers INSERT/UPDATE (needed by Phase 4 writes).
+
+---
+
+## 2026-12-13: Phase 4, guardrails (auth, policy, approvals, audit)
+
+**What changed**
+- No new dependencies (PyYAML, SQLAlchemy, jsonschema, mcp were already there).
+- `gateway/auth.py` + `config/users.yaml`: `Authorization: Bearer <key>` -> `Caller(user,
+  role)`; keys stored as SHA-256 hashes, compared with `hmac.compare_digest` against every
+  user. CLI `python -m gateway.auth new-key <user> --role ...` prints a key once. Three demo
+  users (`demo-viewer`, `demo-sales`, `demo-admin`); their raw keys are only in my `.env`.
+- `gateway/policy.py` + `config/policies.yaml`: default-deny allow rules (role x access x
+  tool pattern), strict loading (a malformed file stops the gateway), `approver_roles`.
+  viewer reads; sales reads and may request create_customers/create_orders/update_orders;
+  admin may request any write and is the only approver.
+- `gateway/db.py`: the gateway's own tables `audit_log` and `approvals` in the `toolbridge`
+  database, and `python -m gateway.db` (as admin) to create them plus role `tb_gateway`
+  (SELECT/INSERT on audit_log only, so the log is append-only; SELECT/INSERT/UPDATE on
+  approvals). New `.env` variable `TB_GATEWAY_PASSWORD`.
+- `gateway/audit.py`: one row per call; arguments redacted (PII argument names plus
+  Aadhaar/PAN/phone/email patterns in free text); error text redacted too.
+- `connectors/postgres.py`: `preview_write` (SQL, bound parameters, rows touched now, read
+  only) and `run_write` (one transaction). The writer connector logs in as tb_writer.
+- `gateway/approvals/` (package; `__main__.py` is the CLI
+  `python -m gateway.approvals list|show|approve|reject <id>`, key from
+  `TOOLBRIDGE_API_KEY`): pending requests with a 24 h expiry; approve = conditional UPDATE
+  claim, then the write as tb_writer -> `executed`/`failed`; reject; self-approval and
+  non-approver roles refused.
+- `gateway/pipeline.py` now takes a `Caller`: policy -> argument check -> approval (writes)
+  or read; audit in `finally`; fails closed if the audit row cannot be written.
+  `gateway/wiring.py` builds all parts for both the app and the CLI. `gateway/main.py`
+  adds `ApiKeyGate` (401 + audit row before MCP runs); `gateway/mcp_server.py` reads the
+  caller from `ctx.request.state` and lists only the caller's allowed tools.
+- `demo_db/schema.sql`: tb_writer narrowed to INSERT/UPDATE on customers and orders (the
+  write tables Phase 2 chose); role tests updated.
+- ADRs 0007 (API keys, OAuth later), 0008 (YAML policy vs OPA), 0009 (approvals, previews,
+  append-only audit). ARCHITECTURE diagrams/table, CLAUDE.md commands, README quick start,
+  `.env.example` updated.
+
+**How it was verified**
+- Build kit acceptance: a viewer is denied `create_orders` and the denial is logged (over
+  real MCP/HTTP: `test_viewer_is_denied_create_orders_and_the_denial_is_logged`); an
+  approved write runs exactly once (`test_approved_write_runs_exactly_once`, and
+  `test_two_approvers_at_once_still_run_the_write_once` with two threads); a rejected write
+  never runs (`test_rejected_write_never_runs`).
+- Plan checks: 401 + `unauthenticated` audit row for no/wrong key; policy matrix (5 roles x
+  14 tools, hand-written expectations) and 11 broken policy files refused, gateway refuses
+  to start on one; tool list filtered per role (10/13/14/0); pending write leaves the table
+  unchanged; self-approval, non-approvers, expired and unknown ids refused; write runs as
+  tb_writer; 10 calls of every kind -> exactly 10 audit rows (including a forced crash);
+  tb_gateway cannot UPDATE/DELETE/TRUNCATE/DROP audit rows; API keys appear in no gateway
+  table; connector methods take only `(binding, arguments)`.
+- Mutation checks: removing `status = 'pending'` from the claim fails 3 approval tests;
+  auditing only successful calls fails the audit and MCP tests; giving sales `"*"` writes
+  fails the policy matrix. All reverted.
+- Manual run (uvicorn on port 8765, SDK client with the demo keys): no key -> 401; viewer
+  sees 10 tools and is denied `create_orders`; sales `update_orders` -> pending with the SQL
+  preview; CLI: sales approve refused, admin approve -> executed, second approve refused
+  ("not pending (it is executed)"), bad key -> exit 2; 7 audit rows matched.
+- Found and fixed while testing: `serial` ids needed a sequence grant (switched to identity
+  columns); the CLI saw two copies of `ApprovalError` when run with `-m` (moved the CLI to
+  `gateway/approvals/__main__.py`); "+919812345678" in free text was redacted as an Aadhaar
+  leaving the "+" (phone pattern now runs first, with a test).
+- From an empty Docker volume: seed, `python -m gateway.db`, `generator.generate --check`
+  (up to date), `uv run pytest`: **325 passed**; `ruff check` and `ruff format --check` clean.
+
+**Open issues**
+- Not yet done by me: connect Claude Code with a key per role
+  (`--header "Authorization: Bearer <key>"`) and try a write end to end.
+- Results and approval previews still show unmasked PII (fake data); Phase 5 masks them.
+  Approval `list`/`show` are restricted to approver roles meanwhile.
+- No key expiry/rotation; approvals are CLI-only until the Phase 8 admin UI.
+- `tools/list` calls are not audited (only tool calls and approval actions are).
