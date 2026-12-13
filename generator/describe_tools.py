@@ -93,9 +93,9 @@ End with one example call in the form {tool["name"]}({{...}}). Plain text, at mo
 
 
 def clean(text: str) -> str:
-    """Strip code fences and quotes a model sometimes wraps its answer in."""
-    text = text.strip().removeprefix("```").removesuffix("```").strip()
-    return text.strip('"').strip()
+    """One plain paragraph: no code fences, wrapping quotes, line breaks or *emphasis*."""
+    text = text.strip().removeprefix("```").removesuffix("```").strip().strip('"')
+    return " ".join(text.replace("*", "").split())
 
 
 def propose(model: Gemini | None, tools: list[dict], failures: list[dict]) -> dict[str, str]:
