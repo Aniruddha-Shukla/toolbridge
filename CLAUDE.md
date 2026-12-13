@@ -19,11 +19,11 @@ pyproject.toml     dependencies and tool config (pytest, ruff)
 .env.example       every environment variable, with safe placeholder values
 docs/              ARCHITECTURE.md, BUILD_PLAN.md, BUILD_LOG.md, decisions/ (ADRs)
 demo_db/           schema SQL and Faker (en_IN) seed script for the demo customer system
-generator/         reads a Postgres schema / OpenAPI spec -> writes tools/registry.json
+generator/         reads a Postgres schema and OpenAPI specs -> writes tools/registry.json
 gateway/           FastAPI app + MCP server + the call pipeline (auth, policy, approvals, pii, audit)
 config/            users.yaml (API key hashes -> user, role) and policies.yaml (allow rules)
 tools/             generated registry.json and its JSON Schema; never hand-edit registry.json
-connectors/        code that talks to target systems (Postgres now, HTTP/ERPNext in Phase 7)
+connectors/        code that talks to target systems: Postgres, HTTP (ERPNext spec and setup)
 evals/             plain-language tasks with expected tool + args; eval runner and results
 tests/             pytest tests, mirroring the folders above (tests/gateway/, tests/generator/, ...)
 ```
@@ -45,6 +45,8 @@ docker compose up -d                 # start Postgres 16; wait for "healthy" in 
 uv sync                              # install dependencies (including dev tools) into .venv
 uv run python -m demo_db.seed        # create schema and load fake data (Phase 1)
 uv run python -m generator.generate  # regenerate tools/registry.json (--check: is it current?)
+docker compose --profile erpnext up -d          # optional: ERPNext, the second system (Phase 7)
+uv run python -m connectors.erpnext.setup       # ERPNext wizard, service accounts, fake data
 uv run python -m gateway.db          # create the gateway's tables and tb_gateway role (Phase 4)
 uv run uvicorn gateway.main:app --host 127.0.0.1 --port 8000   # run the gateway (Phase 3)
 uv run python -m gateway.auth new-key <user> --role viewer|sales|admin   # prints a key once
