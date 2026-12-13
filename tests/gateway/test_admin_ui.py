@@ -184,3 +184,12 @@ def test_personal_data_in_previews_follows_the_masking_policy(
     client.post(
         f"/admin/approvals/{pending['approval_id']}/reject", data={"csrf_token": csrf_token(client)}
     )
+
+
+def test_the_browser_favicon_request_is_answered_and_not_audited(client, audit_rows):
+    # Browsers fetch it on every page; it is not an access attempt worth an audit row.
+    assert client.get("/favicon.ico").status_code == 204
+    assert audit_rows() == []
+    # Any other unknown path still goes through the API-key gate, and is audited.
+    assert client.get("/robots.txt").status_code == 401
+    assert [row["decision"] for row in audit_rows()] == ["unauthenticated"]

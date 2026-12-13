@@ -118,5 +118,9 @@ def test_a_refused_call_is_timed_without_execute(pipeline, callers, timings):
 
 
 def test_a_write_is_timed_as_an_approval_request(pipeline, callers, timings):
-    pipeline.run_call(callers["ada"], "demo_update_orders", {"id": 1, "status": "shipped"})
+    pending = pipeline.run_call(
+        callers["ada"], "demo_update_orders", {"id": 1, "status": "shipped"}
+    )
     assert "approval_request" in timings[0][1] and "execute" not in timings[0][1]
+    # Don't leave a pending request in the local database (it shows in the admin UI).
+    pipeline.approvals.reject(callers["abe"], pending["approval_id"])

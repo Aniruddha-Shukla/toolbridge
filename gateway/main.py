@@ -17,7 +17,7 @@ import time
 from contextlib import asynccontextmanager
 
 import anyio
-from fastapi import FastAPI
+from fastapi import FastAPI, Response
 from fastapi.staticfiles import StaticFiles
 from mcp.server.transport_security import TransportSecuritySettings
 from starlette.requests import Request
@@ -159,6 +159,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def healthz() -> dict:
         # Public on purpose: says the gateway is up and how many tools it has, nothing more.
         return {"status": "ok", "tools": len(gateway.registry.tools)}
+
+    @app.get("/favicon.ico")
+    def favicon() -> Response:
+        # Browsers ask for this on every admin page. Without this route the request would
+        # reach the API-key gate and add an "unauthenticated" audit row that is not a
+        # real access attempt. 204: there is no icon.
+        return Response(status_code=204)
 
     app.include_router(build_admin_router(gateway))
     app.mount("/admin/static", StaticFiles(directory=ADMIN_DIR / "static"), name="admin-static")
