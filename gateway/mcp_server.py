@@ -4,8 +4,12 @@ This is the only file that imports the MCP SDK (mcp 2.3, see ADR 0006). It uses 
 SDK's low-level `Server`, because our tools come from tools/registry.json at runtime;
 the decorator-style `MCPServer` builds schemas from Python function signatures instead.
 
+Who is calling: the API-key gate in gateway.main checks the key before a request gets
+here and puts the `Caller` on the HTTP request (`request.state.caller`). The SDK hands
+that HTTP request to our handlers as `ctx.request`.
+
 Two handlers:
-  - tools/list -> the pipeline's visible tools, with their registry descriptions/schemas
+  - tools/list -> only the tools this caller's role may call
   - tools/call -> pipeline.run_call(), result as JSON text plus structured content
 """
 
@@ -16,19 +20,32 @@ import anyio
 from mcp import types
 from mcp.server.lowlevel import Server
 
+from gateway.auth import Caller
 from gateway.pipeline import Pipeline, ToolCallError
 
 logger = logging.getLogger(__name__)
 
 INSTRUCTIONS = (
-    "ToolBridge serves read-only tools over a small Mysuru wholesale distributor's "
-    "database (customers, products, orders, order items, invoices). Use search_* tools to "
-    "find rows, then get_*_by_id for one row. All data is fake demo data."
+    "ToolBridge serves tools over a small Mysuru wholesale distributor's database "
+    "(customers, products, orders, order items, invoices). Use search_* tools to find rows, "
+    "then get_*_by_id for one row. create_*/update_* tools never change data directly: they "
+    "return a pending approval with a preview, which an admin must approve. "
+    "All data is fake demo data."
 )
+
+
+def caller_of(ctx) -> Caller | None:
+    """The caller the API-key gate attached to this HTTP request, if any."""
+    request = getattr(ctx, "request", None)
+    if request is None:
+        return None
+    return getattr(request.state, "caller", None)
 
 
 def build_mcp_server(pipeline: Pipeline) -> Server:
     async def list_tools(ctx, params) -> types.ListToolsResult:
+        caller = caller_of(ctx)
+        visible = pipeline.visible_tools(caller) if caller else []
         tools = [
             types.Tool(
                 name=tool.name,
@@ -36,15 +53,21 @@ def build_mcp_server(pipeline: Pipeline) -> Server:
                 input_schema=tool.input_schema,
                 annotations=types.ToolAnnotations(read_only_hint=not tool.write),
             )
-            for tool in pipeline.visible_tools()
+            for tool in visible
         ]
         return types.ListToolsResult(tools=tools)
 
     async def call_tool(ctx, params: types.CallToolRequestParams) -> types.CallToolResult:
+        caller = caller_of(ctx)
+        if caller is None:
+            # Cannot normally happen: the gate answers 401 first. Refuse rather than guess.
+            return error_result("Not authenticated.")
         arguments = params.arguments or {}
         try:
-            # The connector uses blocking database calls, so run them off the event loop.
-            rows = await anyio.to_thread.run_sync(pipeline.run_call, params.name, arguments)
+            # Database calls block, so run them off the event loop.
+            result = await anyio.to_thread.run_sync(
+                pipeline.run_call, caller, params.name, arguments
+            )
         except ToolCallError as error:
             return error_result(str(error))
         except Exception:
@@ -52,7 +75,6 @@ def build_mcp_server(pipeline: Pipeline) -> Server:
             logger.exception("Tool %s failed", params.name)
             return error_result(f"{params.name} failed inside the gateway. Try again later.")
 
-        result = {"row_count": len(rows), "rows": rows}
         text = json.dumps(result, ensure_ascii=False)
         return types.CallToolResult(
             content=[types.TextContent(text=text)], structured_content=result
@@ -60,7 +82,7 @@ def build_mcp_server(pipeline: Pipeline) -> Server:
 
     return Server(
         "toolbridge",
-        version="0.3.0",
+        version="0.4.0",
         instructions=INSTRUCTIONS,
         on_list_tools=list_tools,
         on_call_tool=call_tool,

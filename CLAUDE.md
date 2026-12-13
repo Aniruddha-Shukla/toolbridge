@@ -45,7 +45,10 @@ docker compose up -d                 # start Postgres 16; wait for "healthy" in 
 uv sync                              # install dependencies (including dev tools) into .venv
 uv run python -m demo_db.seed        # create schema and load fake data (Phase 1)
 uv run python -m generator.generate  # regenerate tools/registry.json (--check: is it current?)
+uv run python -m gateway.db          # create the gateway's tables and tb_gateway role (Phase 4)
 uv run uvicorn gateway.main:app --host 127.0.0.1 --port 8000   # run the gateway (Phase 3)
+uv run python -m gateway.auth new-key <user> --role viewer|sales|admin   # prints a key once
+TOOLBRIDGE_API_KEY=<admin key> uv run python -m gateway.approvals list|show|approve|reject <id>
 ```
 
 ```bash
@@ -55,8 +58,8 @@ uv run ruff check .                  # lint
 uv run ruff format .                 # format (use --check in CI)
 ```
 
-Connect Claude Code to a running gateway (Phase 3+):
-`claude mcp add --transport http toolbridge http://127.0.0.1:8000/mcp`
+Connect Claude Code to a running gateway (Phase 4+ needs an API key):
+`claude mcp add --transport http toolbridge http://127.0.0.1:8000/mcp --header "Authorization: Bearer <key>"`
 
 ## Rules for every session
 

@@ -95,7 +95,9 @@ def test_values_are_json_ready(connector, registry):
     assert isinstance(row["invoice_date"], str)
 
 
-def test_connector_never_receives_request_headers_or_credentials():
-    """The no-passthrough rule: run_read only gets a binding and validated arguments."""
-    parameters = list(inspect.signature(PostgresConnector.run_read).parameters)
+@pytest.mark.parametrize("method", ["run_read", "build_write", "preview_write", "run_write"])
+def test_connector_never_receives_request_headers_or_credentials(method):
+    """The no-passthrough rule: connector methods only get a binding and validated
+    arguments, never headers, an API key or the caller."""
+    parameters = list(inspect.signature(getattr(PostgresConnector, method)).parameters)
     assert parameters == ["self", "binding", "arguments"]

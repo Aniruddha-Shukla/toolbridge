@@ -1,42 +1,54 @@
-"""Tests for gateway/pipeline.py: tool lookup, write refusal and argument validation."""
+"""Tests for gateway/pipeline.py: policy enforcement, tool lists per role, argument checks
+and reads. Approvals and the audit log have their own test files."""
 
 import pytest
 
-from connectors.postgres import PostgresConnector
-from gateway.pipeline import Pipeline, ToolCallError
-from gateway.registry import load_registry
-from gateway.settings import load_settings
+from gateway.pipeline import ToolCallError
 
 
-@pytest.fixture(scope="module")
-def pipeline(seed_counts):
-    settings = load_settings()
-    registry = load_registry(settings.registry_file)
-    connector = PostgresConnector.connect(
-        settings.postgres_host,
-        settings.postgres_port,
-        settings.reader_user,
-        settings.reader_password,
-        registry.database,
-    )
-    connector.load_schema()
-    yield Pipeline(registry=registry, connector=connector)
-    connector.engine.dispose()
+@pytest.fixture
+def pipeline(gateway, clean_gateway_db):
+    return gateway.pipeline
 
 
-def test_visible_tools_are_read_only(pipeline):
-    assert pipeline.visible_tools()
-    assert not any(tool.write for tool in pipeline.visible_tools())
+def visible_names(pipeline, caller) -> set[str]:
+    return {tool.name for tool in pipeline.visible_tools(caller)}
 
 
-def test_unknown_tool_is_refused(pipeline):
+def test_viewer_sees_only_read_tools(pipeline, callers):
+    names = visible_names(pipeline, callers["vera"])
+    assert len(names) == 10
+    assert not any(name.startswith(("create_", "update_")) for name in names)
+
+
+def test_sales_sees_reads_and_its_three_writes(pipeline, callers):
+    names = visible_names(pipeline, callers["sam"])
+    assert len(names) == 13
+    assert "update_customers" not in names
+
+
+def test_admin_sees_every_tool(pipeline, callers, gateway):
+    assert visible_names(pipeline, callers["ada"]) == set(gateway.registry.tools)
+
+
+def test_role_without_rules_sees_nothing_and_can_call_nothing(pipeline, callers):
+    assert visible_names(pipeline, callers["ivy"]) == set()
+    with pytest.raises(ToolCallError, match="may not call"):
+        pipeline.run_call(callers["ivy"], "search_products", {})
+
+
+def test_unknown_tool_is_refused(pipeline, callers):
     with pytest.raises(ToolCallError, match="Unknown tool"):
-        pipeline.run_call("drop_everything", {})
+        pipeline.run_call(callers["ada"], "drop_everything", {})
 
 
-def test_write_tools_are_refused_until_approvals_exist(pipeline):
-    with pytest.raises(ToolCallError, match="not enabled"):
-        pipeline.run_call("update_orders", {"id": 1, "status": "shipped"})
+def test_viewer_is_denied_a_write(pipeline, callers):
+    with pytest.raises(ToolCallError, match="may not call create_orders"):
+        pipeline.run_call(
+            callers["vera"],
+            "create_orders",
+            {"customer_id": 1, "order_date": "2026-12-01", "status": "pending"},
+        )
 
 
 @pytest.mark.parametrize(
@@ -50,25 +62,29 @@ def test_write_tools_are_refused_until_approvals_exist(pipeline):
         ("search_orders", {"customer_name": "x"}, "Additional properties"),
     ],
 )
-def test_bad_arguments_get_a_readable_error(pipeline, tool, arguments, message):
+def test_bad_arguments_get_a_readable_error(pipeline, callers, tool, arguments, message):
     with pytest.raises(ToolCallError, match="Invalid arguments") as raised:
-        pipeline.run_call(tool, arguments)
+        pipeline.run_call(callers["vera"], tool, arguments)
     assert message in str(raised.value)
 
 
-def test_default_limit_is_applied(pipeline):
-    assert len(pipeline.run_call("search_orders", {})) == 20
+def test_default_limit_is_applied(pipeline, callers):
+    result = pipeline.run_call(callers["vera"], "search_orders", {})
+    assert result["row_count"] == len(result["rows"]) == 20
 
 
-def test_customers_with_more_than_five_orders_can_be_found(pipeline):
+def test_customers_with_more_than_five_orders_can_be_found(pipeline, callers):
     """The build kit's demo question, answered with two tools the way an agent would."""
     orders = []
     for offset in range(0, 1000, 50):
-        orders += pipeline.run_call("search_orders", {"limit": 50, "offset": offset})
+        result = pipeline.run_call(
+            callers["vera"], "search_orders", {"limit": 50, "offset": offset}
+        )
+        orders += result["rows"]
     counts = {}
     for order in orders:
         counts[order["customer_id"]] = counts.get(order["customer_id"], 0) + 1
     busy = [customer_id for customer_id, count in counts.items() if count > 5]
     assert busy
-    customer = pipeline.run_call("get_customers_by_id", {"id": busy[0]})[0]
-    assert customer["id"] == busy[0]
+    customer = pipeline.run_call(callers["vera"], "get_customers_by_id", {"id": busy[0]})
+    assert customer["rows"][0]["id"] == busy[0]

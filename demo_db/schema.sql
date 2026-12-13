@@ -106,8 +106,9 @@ GRANT USAGE ON SCHEMA public TO tb_reader, tb_writer;
 -- tb_reader: SELECT only, on every table. Used by all read tools.
 GRANT SELECT ON ALL TABLES IN SCHEMA public TO tb_reader;
 
--- tb_writer: reads everything, but may only INSERT/UPDATE the tables that the demo's
--- write tools change. No DELETE anywhere, and customers/products stay read-only.
--- (Identity columns need no extra sequence grant for INSERT.)
+-- tb_writer: runs approved writes only (Phase 4). It reads everything, but may only
+-- INSERT/UPDATE the tables that have write tools (generator/config.yaml write_tables:
+-- customers, orders). No DELETE anywhere; products, order_items and invoices stay
+-- read-only. (Identity columns need no extra sequence grant for INSERT.)
 GRANT SELECT ON ALL TABLES IN SCHEMA public TO tb_writer;
-GRANT INSERT, UPDATE ON orders, order_items, invoices TO tb_writer;
+GRANT INSERT, UPDATE ON customers, orders TO tb_writer;
