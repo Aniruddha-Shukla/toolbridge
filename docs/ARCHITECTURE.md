@@ -1,6 +1,7 @@
 # ToolBridge architecture
 
-> Status: **Phases 1-2 built** (demo database; generator -> `tools/registry.json`). Everything else is planned;
+> Status: **Phases 1-3 built** (demo database; generator -> `tools/registry.json`; read-only
+> MCP gateway at `http://127.0.0.1:8000/mcp`). In Phase 3 the pipeline runs step 4 only. Everything else is planned;
 > the table at the bottom shows which phase creates each module. Update this file whenever
 > a module is added, moved or renamed.
 
@@ -106,7 +107,7 @@ sequenceDiagram
 | MCP server (only file that imports the MCP SDK) | `gateway/mcp_server.py` | `gateway/main.py` | 3 |
 | The call pipeline (steps 1-6 in order) | `gateway/pipeline.py` | `gateway/mcp_server.py` | 3 (grows in 4, 5) |
 | Postgres connector (parameterised SQL) | `connectors/postgres.py` | `gateway/pipeline.py`, approvals | 3 |
-| Settings from `.env` | `gateway/settings.py` | everything in `gateway/` | 3 |
+| Settings from `.env` | `gateway/settings.py` | `gateway/main.py` | 3 |
 | Auth: API key -> user + role | `gateway/auth.py` + `config/users.yaml` | `gateway/pipeline.py` | 4 |
 | Policy: default-deny rules | `gateway/policy.py` + `config/policies.yaml` | `gateway/pipeline.py` | 4 |
 | Approvals and dry-run previews | `gateway/approvals.py` | `gateway/pipeline.py`, approval endpoint | 4 |
