@@ -245,3 +245,60 @@ Append one entry per session: date, what changed, how it was verified, open issu
   Approval `list`/`show` are restricted to approver roles meanwhile.
 - No key expiry/rotation; approvals are CLI-only until the Phase 8 admin UI.
 - `tools/list` calls are not audited (only tool calls and approval actions are).
+
+---
+
+## 2026-12-13: Phase 5, PII masking
+
+**What changed**
+- Merged `phase-4` into `main` and pushed (`3579298`), then built Phase 5 on `phase-5`.
+- New dependencies: `presidio-analyzer` and `presidio-anonymizer` 2.2.366 (PII detection
+  and masking, asked for by the build kit). spaCy 3.8 comes with them; **no spaCy model is
+  downloaded**, because all four recognizers are patterns (Presidio's "no_op" NLP engine).
+- Checked the installed Presidio first: its Aadhaar recognizer rejects numbers starting
+  with 0/1 (all our fakes), it has no Indian-mobile recognizer, and its email check would
+  download the public suffix list. So `gateway/pii/recognizers.py` has our own Aadhaar
+  (Verhoeff), PAN (holder-type letter), Indian mobile and an offline email recognizer.
+- `gateway/pii/masking.py`: `PiiMasker` with hints (`XXXX XXXX 8901`, `XXXXXX234F`,
+  `+91XXXXXX5678`, `a***@example.com`). `gateway/pii/verhoeff.py` moved from `demo_db/`.
+- Pipeline step 5 masks rows, approval previews and error messages; the audit log now uses
+  the same masker (replacing Phase 4's regexes) and is masked for every role; the
+  approvals CLI masks unless the role may see PII. Masking time is logged
+  (`gateway.pipeline`), and `gateway/main.py` now prints the gateway's own INFO logs.
+- `config/policies.yaml`: new required `unmasked_pii_roles: [admin]`.
+- `evals/pii_cases.yaml` (100 strings: 62 with PII, 38 without, many near misses; 70 dev /
+  30 test) and `evals/score_pii.py` -> `evals/results/pii.json`.
+- MCP server instructions mention masking; version 0.5.0. ADR 0010. ARCHITECTURE,
+  BUILD_PLAN (current phase 6) and README updated.
+
+**How it was verified**
+- `uv run python -m evals.score_pii` (recognizers written before the cases, not changed
+  after scoring). All 100 cases: aadhaar P 0.952 / R 1.000, pan 1.000 / 1.000, mobile
+  0.923 / 0.960, email 1.000 / 1.000. All meet the targets (R >= 0.95, P >= 0.90).
+  Test split: mobile recall **0.857** (1 miss: `09752714841`, leading trunk 0), the rest
+  1.000. Wrong finds: a courier AWB and a tracking number (10 digits starting 7/9) and a
+  UPI reference that passes the Verhoeff check. About 0.4 ms per string.
+- Sweep test (`tests/gateway/test_pii_masking.py`): as viewer and as sales, every read tool
+  (plus pages covering all 200 customers): no raw seeded phone/email/PAN/Aadhaar in any
+  result or audit row. Also: admin sees raw values, admin with `unmasked_pii_roles: []`
+  sees masked, previews and error messages masked, approvals keep raw values, masking
+  time logged. Over real MCP/HTTP: viewer masked, admin raw.
+- Mutation check: turning masking off in the pipeline fails 6 of the 9 masking tests;
+  reverted.
+- Manual run (uvicorn, demo keys): viewer and sales see `+91XXXXXX0807`-style values,
+  admin sees raw; a sales `create_customers` preview is masked; `gateway.approvals show`
+  as admin shows raw values, as sales is refused; log line "pii masking for
+  search_customers took ..." appears. Masking 50 customer rows (the largest page): about
+  30 ms median when warm, 60 ms on the first call.
+- From an empty Docker volume: seed, `python -m gateway.db`, `generator.generate --check`,
+  `uv run pytest`: **375 passed**; `ruff check` and `ruff format --check` clean.
+
+**Open issues**
+- Mobile numbers written with a leading 0 are missed; 10-digit reference numbers starting
+  6-9 are masked as mobiles. Fixing either needs new test cases (no tuning on the test split).
+- Names and addresses are not masked (would need a language model; the business needs them).
+- Masking 50 rows costs ~30 ms; Phase 8 should measure the whole p95 overhead (target
+  < 50 ms) and may skip strings with no digit or "@" (about 30% of them).
+- Gateway start-up is ~4 s slower (importing Presidio/spaCy).
+- Still open from Phase 4: connect Claude Code with a key per role and try it end to end.
+- Before Phase 6: put `GEMINI_API_KEY` in `.env` yourself (never in chat).
