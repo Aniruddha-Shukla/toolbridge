@@ -1,0 +1,117 @@
+# ToolBridge architecture
+
+> Status: **planned**. No modules exist yet. The table at the bottom shows which phase
+> creates each one. Update this file whenever a module is added, moved or renamed.
+
+## The big picture
+
+There are two halves:
+
+1. **Build time: the generator.** `generator/` reads the target system's structure (a
+   Postgres schema now, an OpenAPI spec in Phase 7) and writes tool definitions to
+   `tools/registry.json`. A human reviews the generated file in a git diff, like any code.
+2. **Run time: the gateway.** `gateway/` loads the registry and serves those tools to AI
+   agents over MCP. Every tool call goes through one fixed pipeline: it is the only path
+   from an agent to a target system.
+
+There are two databases in one Postgres container:
+
+| Database | Owner | Contains |
+|---|---|---|
+| `customer_demo` | the "customer" | customers, products, orders, order_items, invoices (fake data) |
+| `toolbridge` | the gateway | `audit_log`, `approvals` |
+
+Keeping the gateway's own data apart from the target system means the audit trail is not
+stored in the system it audits, and the gateway's read role on the customer DB has no
+need to write anywhere there.
+
+## Request path for one tool call
+
+```mermaid
+flowchart TD
+    A["AI agent / MCP client<br/>(e.g. Claude Code)"] -->|"POST /mcp<br/>header: Authorization: Bearer API-key"| B["FastAPI app<br/>gateway/app.py"]
+    B --> C["MCP server, Streamable HTTP<br/>gateway/mcp_server.py"]
+    C --> P["Pipeline<br/>gateway/pipeline.py"]
+
+    P --> D{"1. auth<br/>API key -> user + role"}
+    D -->|"unknown key"| R1["reject: unauthenticated"]
+    D -->|"ok"| E{"2. policy<br/>role x tool x read/write<br/>default-deny"}
+    E -->|"no matching allow rule"| R2["reject: denied"]
+    E -->|"allowed, write tool"| G["3. approvals<br/>build dry-run preview,<br/>store pending approval"]
+    G --> R3["return: approval id + preview"]
+    E -->|"allowed, read tool"| F["4. execute<br/>connector runs parameterised query<br/>with the gateway's own credentials"]
+    F <--> T[("Target system<br/>customer_demo Postgres")]
+    F --> M["5. pii<br/>mask Aadhaar, PAN,<br/>Indian phone, email"]
+    M --> R4["return: masked result"]
+
+    R1 --> L["6. audit<br/>one audit_log row per call:<br/>time, user, role, tool, redacted args,<br/>decision, latency_ms, status"]
+    R2 --> L
+    R3 --> L
+    R4 --> L
+    L --> DB[("toolbridge DB<br/>audit_log, approvals")]
+    G --> DB
+    L -->|"MCP response"| A
+```
+
+How to read it:
+
+- Steps 1 to 5 are checks or transformations, in a fixed order. Audit (step 6) is not
+  "last in line": it runs on **every** exit path, including rejections and errors. In
+  code this is a `try/finally` in `pipeline.py`, so a crash cannot skip the audit row.
+- The connector never sees the caller's API key or any request header. It connects with
+  service credentials from `.env`, so the agent's identity never reaches the target system.
+- `mcp_server.py` is the only file that knows about the MCP SDK. The pipeline takes plain
+  Python values (who is calling, which tool, which arguments), so a future spec change
+  should only touch that one file, and tests can call the pipeline directly.
+
+## Approval path for a write tool
+
+```mermaid
+sequenceDiagram
+    participant Agent as Agent (role: sales)
+    participant GW as Gateway pipeline
+    participant DB as toolbridge DB
+    participant Approver as Approver (role: manager)
+    participant Target as customer_demo
+
+    Agent->>GW: call update_order_status(id=42, status="shipped")
+    GW->>Target: SELECT the rows the write would touch (read-only)
+    GW->>DB: INSERT approvals (status=pending, preview, args)
+    GW-->>Agent: pending, approval_id=7, preview
+    Approver->>GW: approve 7 (must be a different user)
+    GW->>Target: run the write in a transaction (parameterised)
+    GW->>DB: UPDATE approvals SET status=executed
+    Note over GW,DB: Each step above writes its own audit_log row
+```
+
+## Where things live
+
+| Concern | Path | Called by | Phase |
+|---|---|---|---|
+| Demo schema (tables, constraints, DB roles) | `demo_db/schema.sql` | `demo_db/seed.py`, Docker init | 1 |
+| Fake data seed (Faker `en_IN`) | `demo_db/seed.py` | developer, tests | 1 |
+| Postgres -> tool definitions | `generator/postgres.py` | developer (CLI) | 2 |
+| Registry format (JSON Schema) | `tools/registry.schema.json` | generator, gateway on load | 2 |
+| Generated tool definitions | `tools/registry.json` | gateway on startup | 2 |
+| Load and validate the registry | `gateway/registry.py` | `gateway/app.py` | 3 |
+| FastAPI app, health check, mount MCP | `gateway/app.py` | uvicorn | 3 |
+| MCP server (only file that imports the MCP SDK) | `gateway/mcp_server.py` | `gateway/app.py` | 3 |
+| The call pipeline (steps 1-6 in order) | `gateway/pipeline.py` | `gateway/mcp_server.py` | 3 (grows in 4, 5) |
+| Postgres connector (parameterised SQL) | `connectors/postgres.py` | `gateway/pipeline.py`, approvals | 3 |
+| Settings from `.env` | `gateway/settings.py` | everything in `gateway/` | 3 |
+| Auth: API key -> user + role | `gateway/auth.py` + `config/users.yaml` | `gateway/pipeline.py` | 4 |
+| Policy: default-deny rules | `gateway/policy.py` + `config/policies.yaml` | `gateway/pipeline.py` | 4 |
+| Approvals and dry-run previews | `gateway/approvals.py` | `gateway/pipeline.py`, approval endpoint | 4 |
+| Audit log writer | `gateway/audit.py` | `gateway/pipeline.py` (in `finally`) | 4 |
+| Gateway DB tables (`audit_log`, `approvals`) | `gateway/db.py` | audit, approvals | 4 |
+| PII detection and masking (Presidio) | `gateway/pii.py` | `gateway/pipeline.py`, `gateway/audit.py` | 5 |
+| PII precision/recall dataset and scorer | `evals/pii/` | developer, CI | 5 |
+| Tool-selection tasks | `evals/tasks.yaml` | `evals/run.py` | 6 |
+| Eval runner and description rewriter | `evals/run.py`, `evals/rewrite.py` | developer (CLI) | 6 |
+| OpenAPI -> tool definitions | `generator/openapi.py` | developer (CLI) | 7 |
+| HTTP connector (ERPNext) | `connectors/http.py` | `gateway/pipeline.py` | 7 |
+| Admin UI (approvals queue, audit viewer) | `gateway/admin/` | browser | 8 |
+| Tests | `tests/<area>/test_*.py` | pytest | every phase |
+
+File names for Phases 4-8 are the plan, not a promise: when a phase changes them, it
+updates this table.
