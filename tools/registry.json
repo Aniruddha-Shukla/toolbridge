@@ -1396,12 +1396,12 @@
                 "enum": [
                   "Draft",
                   "On Hold",
+                  "To Pay",
                   "To Deliver and Bill",
                   "To Bill",
                   "To Deliver",
                   "Completed",
-                  "Cancelled",
-                  "Closed"
+                  "Cancelled"
                 ]
               },
               "transaction_date": {

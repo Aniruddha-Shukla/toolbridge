@@ -189,7 +189,7 @@ paths:
                 properties:
                   customer: {$ref: "#/components/schemas/ExactFilter"}
                   status:
-                    enum: [Draft, On Hold, To Deliver and Bill, To Bill, To Deliver, Completed, Cancelled, Closed]
+                    enum: [Draft, On Hold, To Pay, To Deliver and Bill, To Bill, To Deliver, Completed, Cancelled]
                   transaction_date: {$ref: "#/components/schemas/DateFilter"}
         - name: fields
           in: query

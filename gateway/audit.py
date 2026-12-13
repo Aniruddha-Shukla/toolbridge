@@ -21,10 +21,11 @@ from gateway.pii.masking import PiiMasker
 
 REDACTED = "[REDACTED]"
 
-# Argument names that always hold personal data (the PII columns in generator/config.yaml).
-# Hidden completely, even if the value is not a well-formed number the masker would find
-# (e.g. a mistyped phone number is still someone's phone number).
-PII_ARGUMENT_NAMES = {"phone", "email", "pan", "aadhaar"}
+# Argument names that always hold personal data: the PII columns in generator/config.yaml,
+# and ERPNext's matching fields (connectors/erpnext/openapi.yaml). Hidden completely, even
+# if the value is not a well-formed number the masker would find (e.g. a mistyped phone
+# number is still someone's phone number).
+PII_ARGUMENT_NAMES = {"phone", "email", "pan", "aadhaar", "mobile_no", "email_id", "tax_id"}
 
 
 def redact_arguments(arguments: dict | None, masker: PiiMasker) -> dict | None:
