@@ -360,3 +360,13 @@ Append one entry per session: date, what changed, how it was verified, open issu
   results carry `complete`, and `describe_tools` refuses incomplete results. 6 new tests.
 - To finish Phase 6, a full cycle needs about 115 requests on one model in one day:
   enable billing on the key's project, or use a model whose free daily limit is larger.
+
+**Baseline (before any rewriting), 2026-12-13 11:27 UTC**
+- Model `models/gemini-3.5-flash-lite` (free tier: 15 requests a minute, so `--pace 5`).
+  `uv run python -m evals.run_evals --out before --pace 5`: 50 calls, complete, no errors.
+  An earlier try without `--pace` stopped at task 15 on the per-minute limit (nothing written).
+- Dev (35): tool 0.914, args 0.886. Held-out (15): tool 0.867, args 0.867.
+- Dev misses: "Customer 63 avara orders thorisi" -> get_customers_by_id; "Order 55 ko cancel
+  kar do" -> get_orders_by_id; "Change the city of customer 90 to Hassan" -> update_orders;
+  "Saare spices products ki list do" -> right tool, `category: "spice"`.
+  (Held-out misses are not looked at here; they are in evals/results/before.json.)
