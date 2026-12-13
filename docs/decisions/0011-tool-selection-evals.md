@@ -1,7 +1,7 @@
 # 0011: Tool-selection evals: 50 tasks, held-out split, Gemini at temperature 0
 
 - **Date:** 2026-12-13
-- **Status:** accepted (the model name is added when the first run is made)
+- **Status:** accepted
 - **Phase:** 6
 
 ## Context
@@ -47,8 +47,11 @@ Option 2, with key-argument scoring:
   (~180k input tokens per run) and at most ~51k output tokens.
 - `evals/gemini.py` is the only file that imports `google-genai`, so tests replace the
   client with a fake and never call the API.
-- The model is `GEMINI_MODEL` in `.env`, chosen from `--list-models` when the key is
-  available, and recorded in every results file and in the BUILD_LOG.
+- The model is `GEMINI_MODEL` in `.env`, recorded in every results file. Chosen on
+  2026-12-13: `models/gemini-3.5-flash-lite`. The first choice, `gemini-3.8-flash`, allows
+  only 20 requests a day on the free tier (a full before/rewrite/after cycle needs ~115);
+  the lite model allows 15 a minute, so runs use `--pace 5`. A 429 stops a run at once
+  and writes nothing, so a quota limit can never be scored as wrong answers.
 
 ## Consequences
 

@@ -370,3 +370,44 @@ Append one entry per session: date, what changed, how it was verified, open issu
   kar do" -> get_orders_by_id; "Change the city of customer 90 to Hassan" -> update_orders;
   "Saare spices products ki list do" -> right tool, `category: "spice"`.
   (Held-out misses are not looked at here; they are in evals/results/before.json.)
+
+**Rewrite, review and after (2026-12-13)**
+- `uv run python -m generator.describe_tools --pace 5`: 6 tools involved in the 4 dev
+  failures got new descriptions (get_customers_by_id, get_orders_by_id, search_orders,
+  search_products, update_customers, update_orders).
+- Review (by Claude, as the reviewer step), applied before regenerating:
+  - three example calls reused dev-task values (`customer_id: 63`, `id 90 -> Hassan`,
+    `id 55 -> cancelled`); replaced with neutral ones so dev scores are not inflated;
+  - removed a sentence telling the model to search "spice" for "spices" (advice tuned to
+    one dev miss);
+  - "before-and-after preview" corrected to "a preview of the change" (the preview shows
+    the SQL and the current rows);
+  - `clean()` now turns the answer into one plain paragraph (no line breaks or *emphasis*).
+- Mistake on the way: my first review script emptied the overrides file before saving,
+  and the save failed, losing the proposals. I restored the file from git and reran the
+  rewriter (6 calls); at temperature 0 it gave the same text.
+- `uv run python -m generator.generate` (6 description lines changed in the registry),
+  then `uv run python -m evals.run_evals --out after --pace 5`: complete, no errors.
+
+| | Dev tool | Dev args | Held-out tool | Held-out args |
+|---|---|---|---|---|
+| before | 0.914 (32/35) | 0.886 (31/35) | 0.867 (13/15) | 0.867 (13/15) |
+| after | 1.000 (35/35) | 0.971 (34/35) | 1.000 (15/15) | 1.000 (15/15) |
+
+- Held-out improved, so the overrides are **kept** (BUILD_PLAN check 3). The remaining dev
+  miss: "Saare spices products ki list do" -> `category: "spice"` (a partial-match search
+  that would return the same rows; the scorer counts it wrong).
+- Variance: `--split held_out --repeats 3` with the new descriptions: 15, 14, 15 (mean
+  0.978, min 0.933, max 1.0; 47 calls including 2 retries after 503s). The one flip:
+  "Order 77 na confirmed anta maadi" -> `get_orders_by_id`. So temperature 0 is not fully
+  deterministic; differences of one task are noise.
+- API use today: about 175 requests on the free tier (no charge).
+
+**Open issues**
+- Scoring is exact on key arguments; for "contains" filters a shorter fragment ("toor",
+  "spice") returns a superset and could reasonably count as right. Changing the scorer
+  now would mean tuning the metric after seeing results; consider it with new tasks.
+- 15 held-out tasks is small; a larger held-out set would make before/after differences
+  more meaningful.
+- Lessons that hold for every tool ("do not use get_* to change data") could move into
+  `generator/tool_builder.py` so they do not depend on overrides.
