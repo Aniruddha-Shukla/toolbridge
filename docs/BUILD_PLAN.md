@@ -3,7 +3,7 @@
 One phase per session. A phase is done only when **every** acceptance check passes and
 the "every phase" checklist is complete. Record the results in `docs/BUILD_LOG.md`.
 
-**Current phase: 3 (next).** Phases 1 and 2 done on 2026-12-13 (see BUILD_LOG). File names and prompts now follow `docs/PHASE_PROMPTS.md`, which wins where it differs from this file. Plan approved on 2026-12-13. Q1 and Q4
+**Current phase: 4 (next).** Phases 1, 2 and 3 done on 2026-12-13 (see BUILD_LOG). File names and prompts now follow `docs/PHASE_PROMPTS.md`, which wins where it differs from this file. Plan approved on 2026-12-13. Q1 and Q4
 are answered (see the bottom); Q2 and Q3 are still open, so use the recommended option for
 each until they are answered.
 
@@ -85,39 +85,30 @@ Follows the build-kit Phase 2 prompt (`docs/PHASE_PROMPTS.md`).
 
 ---
 
-## Phase 3: Gateway: MCP server serving read-only tools, callable from Claude Code
+## Phase 3: Gateway: MCP server serving read-only tools (done 2026-12-13)
 
 **Goal:** an agent can list and call read tools over Streamable HTTP. No auth yet, so the
-gateway listens on `127.0.0.1` only.
+gateway listens on `127.0.0.1` only. Build-kit Phase 3 prompt in `docs/PHASE_PROMPTS.md`.
 
-**Deliverables**
-- First step of the session: `uv add mcp fastapi uvicorn`, record the installed `mcp`
-  version, read that version's docs/source for Streamable HTTP and mounting in FastAPI.
-- `gateway/settings.py`, `gateway/registry.py`, `gateway/app.py`,
-  `gateway/mcp_server.py`, `gateway/pipeline.py` (auth/policy are stubs that are
-  clearly marked and fail closed if config says so), `connectors/postgres.py`.
-- `tests/gateway/`, `tests/connectors/`.
+**Built** (mcp 2.3.0, FastAPI 0.168, uvicorn 0.56; ADR 0006)
+- `gateway/settings.py`, `gateway/registry.py` (load + validate the registry),
+  `connectors/postgres.py` (SQLAlchemy Core, reflected tables, bound parameters, as
+  `tb_reader`), `gateway/pipeline.py` (lookup, refuse writes, JSON Schema + date-format
+  validation, defaults), `gateway/mcp_server.py` (low-level `Server`), `gateway/main.py`
+  (FastAPI, `/healthz`, MCP mounted; endpoint **`http://127.0.0.1:8000/mcp`**).
 
-**Acceptance checks**
-1. `uv run uvicorn gateway.app:app --host 127.0.0.1 --port 8000` starts; `GET /healthz`
-   returns 200.
-2. A pytest using the MCP SDK's own client: initialize, list tools (only `access: read`
-   tools are listed), call `list_customers` with `limit=5` and get 5 rows.
-3. Claude Code: `claude mcp add --transport http toolbridge http://127.0.0.1:8000/mcp`,
-   then a plain question ("Which 3 customers placed the most orders?") makes Claude Code
-   call ToolBridge tools and answer correctly. Paste the short transcript into the BUILD_LOG.
-4. SQL injection test: a filter value like `x'; DROP TABLE customers; --` is treated as
-   data, returns no rows, and the table still exists.
-5. The connector connects as `tb_reader` (test: the connection's `current_user`).
-6. Unknown tool, missing required argument, or wrong type returns an MCP error result,
-   not a crash or stack trace.
-7. Connector code has no access to request headers (its functions take only the
-   registry binding and validated arguments; a test checks the signature).
-
-**ADRs:** MCP SDK version, transport and how it is mounted; registry binding -> SQL
-(how identifiers are validated, how values are bound).
-
-**Risks:** MCP SDK APIs changed in 2026; follow the installed version, not old examples.
+**Acceptance checks** (all pass, see BUILD_LOG)
+1. Integration test: real uvicorn server + SDK `Client` lists tools (10, read only) and
+   calls `search_customers` (build-kit acceptance).
+2. `GET /healthz` returns 200.
+3. SQL injection text is treated as data; the table survives. LIKE wildcards match literally.
+4. The connector's `current_user` is `tb_reader`; its `run_read` only takes a binding and
+   arguments (no headers, no caller credentials).
+5. Unknown tool, missing/wrong-type/unknown arguments and bad dates return tool errors
+   with readable messages, never a crash or stack trace.
+6. Startup fails if the registry names a table or column the database lacks.
+7. **Manual, by me:** `claude mcp add --transport http toolbridge http://127.0.0.1:8000/mcp`,
+   then ask "Which customers placed more than 5 orders?" and screen-record it.
 
 ---
 

@@ -141,3 +141,34 @@ Append one entry per session: date, what changed, how it was verified, open issu
 - Descriptions are template text. Phase 6 measures and rewrites them, into an overrides
   file so `generate` doesn't overwrite them.
 - Q3 (PII and latency targets) still open; recommended values apply.
+
+---
+
+## 2026-12-13: Phase 3, read-only MCP gateway
+
+**What changed**
+- Dependencies: `mcp` 2.3.0 (official SDK; major version 2, FastMCP renamed MCPServer),
+  `fastapi` 0.168.0, `uvicorn` 0.56.0; dev: `httpx` 0.29.0 (health-check test).
+- `gateway/settings.py`, `gateway/registry.py`, `connectors/postgres.py`,
+  `gateway/pipeline.py`, `gateway/mcp_server.py`, `gateway/main.py` (see ARCHITECTURE).
+- MCP endpoint: **`http://127.0.0.1:8000/mcp`** (Streamable HTTP, stateless, JSON responses).
+- ADR 0006: SDK version, low-level `Server` vs `MCPServer`, transport options.
+- `.env.example`: optional `TOOLBRIDGE_REGISTRY_FILE`.
+
+**How it was verified**
+- Read the installed SDK's README and source (`mcp/server/lowlevel/server.py`,
+  `streamable_http_manager.py`, `mcp/client/client.py`) before writing MCP code.
+- Manual: `uv run uvicorn gateway.main:app --port 8765`; `curl /healthz` ->
+  `{"status":"ok","tools":10}`; raw `initialize` over curl -> protocol 2025-11-25;
+  SDK `Client` listed 10 tools, `search_customers` returned 5 rows, `create_orders` was
+  refused, a bad date got "is not a 'date'".
+- `uv run pytest`: 121 passed (31 new: connector 12, registry loading 4, pipeline 11,
+  MCP integration 4). `ruff check` and `ruff format --check`: clean.
+
+**Open issues**
+- Not yet done by me: connect Claude Code (`claude mcp add --transport http toolbridge
+  http://127.0.0.1:8000/mcp`) and record the "more than 5 orders" demo.
+- Results include PII (phone, email, PAN, Aadhaar) unmasked until Phase 5. Fake data
+  only, localhost only.
+- No auth: anyone on this machine can call the gateway. Phase 4.
+- `tb_writer` grants still lack customers INSERT/UPDATE (needed by Phase 4 writes).
