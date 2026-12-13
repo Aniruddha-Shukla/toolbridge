@@ -1,0 +1,1085 @@
+{
+  "date": "2026-12-13T11:27:27+00:00",
+  "model": "models/gemini-3.5-flash-lite",
+  "temperature": 0,
+  "repeats": 1,
+  "api_calls": 50,
+  "complete": true,
+  "descriptions": "f00be1759a71",
+  "scores": {
+    "dev": {
+      "tasks": 35,
+      "tool_correct": 32,
+      "args_correct": 31,
+      "tool_accuracy": 0.914,
+      "args_accuracy": 0.886,
+      "by_language": {
+        "english": {
+          "tasks": 21,
+          "tool_correct": 20,
+          "args_correct": 20,
+          "tool_accuracy": 0.952,
+          "args_accuracy": 0.952
+        },
+        "hinglish": {
+          "tasks": 8,
+          "tool_correct": 7,
+          "args_correct": 6,
+          "tool_accuracy": 0.875,
+          "args_accuracy": 0.75
+        },
+        "kanglish": {
+          "tasks": 6,
+          "tool_correct": 5,
+          "args_correct": 5,
+          "tool_accuracy": 0.833,
+          "args_accuracy": 0.833
+        }
+      }
+    },
+    "held_out": {
+      "tasks": 15,
+      "tool_correct": 13,
+      "args_correct": 13,
+      "tool_accuracy": 0.867,
+      "args_accuracy": 0.867,
+      "by_language": {
+        "english": {
+          "tasks": 6,
+          "tool_correct": 5,
+          "args_correct": 5,
+          "tool_accuracy": 0.833,
+          "args_accuracy": 0.833
+        },
+        "hinglish": {
+          "tasks": 5,
+          "tool_correct": 5,
+          "args_correct": 5,
+          "tool_accuracy": 1.0,
+          "args_accuracy": 1.0
+        },
+        "kanglish": {
+          "tasks": 4,
+          "tool_correct": 3,
+          "args_correct": 3,
+          "tool_accuracy": 0.75,
+          "args_accuracy": 0.75
+        }
+      }
+    },
+    "all": {
+      "tasks": 50,
+      "tool_correct": 45,
+      "args_correct": 44,
+      "tool_accuracy": 0.9,
+      "args_accuracy": 0.88
+    }
+  },
+  "per_repeat": [
+    {
+      "dev": {
+        "tasks": 35,
+        "tool_correct": 32,
+        "args_correct": 31,
+        "tool_accuracy": 0.914,
+        "args_accuracy": 0.886,
+        "by_language": {
+          "english": {
+            "tasks": 21,
+            "tool_correct": 20,
+            "args_correct": 20,
+            "tool_accuracy": 0.952,
+            "args_accuracy": 0.952
+          },
+          "hinglish": {
+            "tasks": 8,
+            "tool_correct": 7,
+            "args_correct": 6,
+            "tool_accuracy": 0.875,
+            "args_accuracy": 0.75
+          },
+          "kanglish": {
+            "tasks": 6,
+            "tool_correct": 5,
+            "args_correct": 5,
+            "tool_accuracy": 0.833,
+            "args_accuracy": 0.833
+          }
+        }
+      },
+      "held_out": {
+        "tasks": 15,
+        "tool_correct": 13,
+        "args_correct": 13,
+        "tool_accuracy": 0.867,
+        "args_accuracy": 0.867,
+        "by_language": {
+          "english": {
+            "tasks": 6,
+            "tool_correct": 5,
+            "args_correct": 5,
+            "tool_accuracy": 0.833,
+            "args_accuracy": 0.833
+          },
+          "hinglish": {
+            "tasks": 5,
+            "tool_correct": 5,
+            "args_correct": 5,
+            "tool_accuracy": 1.0,
+            "args_accuracy": 1.0
+          },
+          "kanglish": {
+            "tasks": 4,
+            "tool_correct": 3,
+            "args_correct": 3,
+            "tool_accuracy": 0.75,
+            "args_accuracy": 0.75
+          }
+        }
+      },
+      "all": {
+        "tasks": 50,
+        "tool_correct": 45,
+        "args_correct": 44,
+        "tool_accuracy": 0.9,
+        "args_accuracy": 0.88
+      }
+    }
+  ],
+  "records": [
+    {
+      "id": 1,
+      "split": "dev",
+      "language": "english",
+      "repeat": 1,
+      "request": "Show me customer 42.",
+      "expected_tool": "get_customers_by_id",
+      "expected_args": {
+        "id": 42
+      },
+      "error": null,
+      "chosen_tool": "get_customers_by_id",
+      "chosen_args": {
+        "id": 42
+      },
+      "tool_ok": true,
+      "args_ok": true
+    },
+    {
+      "id": 2,
+      "split": "dev",
+      "language": "english",
+      "repeat": 1,
+      "request": "Which customers are in Mandya?",
+      "expected_tool": "search_customers",
+      "expected_args": {
+        "city": "Mandya"
+      },
+      "error": null,
+      "chosen_tool": "search_customers",
+      "chosen_args": {
+        "city": "Mandya"
+      },
+      "tool_ok": true,
+      "args_ok": true
+    },
+    {
+      "id": 3,
+      "split": "dev",
+      "language": "hinglish",
+      "repeat": 1,
+      "request": "Hunsur wale saare customers dikhao",
+      "expected_tool": "search_customers",
+      "expected_args": {
+        "city": "Hunsur"
+      },
+      "error": null,
+      "chosen_tool": "search_customers",
+      "chosen_args": {
+        "city": "Hunsur"
+      },
+      "tool_ok": true,
+      "args_ok": true
+    },
+    {
+      "id": 4,
+      "split": "dev",
+      "language": "kanglish",
+      "repeat": 1,
+      "request": "Nanjangud alli iro customers list kodi",
+      "expected_tool": "search_customers",
+      "expected_args": {
+        "city": "Nanjangud"
+      },
+      "error": null,
+      "chosen_tool": "search_customers",
+      "chosen_args": {
+        "city": "Nanjangud"
+      },
+      "tool_ok": true,
+      "args_ok": true
+    },
+    {
+      "id": 5,
+      "split": "dev",
+      "language": "english",
+      "repeat": 1,
+      "request": "Find the shop called Kaveri Traders.",
+      "expected_tool": "search_customers",
+      "expected_args": {
+        "business_name": "Kaveri Traders"
+      },
+      "error": null,
+      "chosen_tool": "search_customers",
+      "chosen_args": {
+        "business_name": "Kaveri Traders"
+      },
+      "tool_ok": true,
+      "args_ok": true
+    },
+    {
+      "id": 6,
+      "split": "dev",
+      "language": "english",
+      "repeat": 1,
+      "request": "Which customers have the PIN code 571438?",
+      "expected_tool": "search_customers",
+      "expected_args": {
+        "pin_code": "571438"
+      },
+      "error": null,
+      "chosen_tool": "search_customers",
+      "chosen_args": {
+        "pin_code": "571438"
+      },
+      "tool_ok": true,
+      "args_ok": true
+    },
+    {
+      "id": 7,
+      "split": "dev",
+      "language": "hinglish",
+      "repeat": 1,
+      "request": "Order 315 ka status kya hai?",
+      "expected_tool": "get_orders_by_id",
+      "expected_args": {
+        "id": 315
+      },
+      "error": null,
+      "chosen_tool": "get_orders_by_id",
+      "chosen_args": {
+        "id": 315
+      },
+      "tool_ok": true,
+      "args_ok": true
+    },
+    {
+      "id": 8,
+      "split": "dev",
+      "language": "kanglish",
+      "repeat": 1,
+      "request": "Order 77 status enu?",
+      "expected_tool": "get_orders_by_id",
+      "expected_args": {
+        "id": 77
+      },
+      "error": null,
+      "chosen_tool": "get_orders_by_id",
+      "chosen_args": {
+        "id": 77
+      },
+      "tool_ok": true,
+      "args_ok": true
+    },
+    {
+      "id": 9,
+      "split": "dev",
+      "language": "english",
+      "repeat": 1,
+      "request": "List all cancelled orders.",
+      "expected_tool": "search_orders",
+      "expected_args": {
+        "status": "cancelled"
+      },
+      "error": null,
+      "chosen_tool": "search_orders",
+      "chosen_args": {
+        "status": "cancelled"
+      },
+      "tool_ok": true,
+      "args_ok": true
+    },
+    {
+      "id": 10,
+      "split": "dev",
+      "language": "hinglish",
+      "repeat": 1,
+      "request": "Kaunse orders abhi pending hain?",
+      "expected_tool": "search_orders",
+      "expected_args": {
+        "status": "pending"
+      },
+      "error": null,
+      "chosen_tool": "search_orders",
+      "chosen_args": {
+        "status": "pending"
+      },
+      "tool_ok": true,
+      "args_ok": true
+    },
+    {
+      "id": 11,
+      "split": "dev",
+      "language": "english",
+      "repeat": 1,
+      "request": "Show the orders placed by customer 18.",
+      "expected_tool": "search_orders",
+      "expected_args": {
+        "customer_id": 18
+      },
+      "error": null,
+      "chosen_tool": "search_orders",
+      "chosen_args": {
+        "customer_id": 18
+      },
+      "tool_ok": true,
+      "args_ok": true
+    },
+    {
+      "id": 12,
+      "split": "dev",
+      "language": "english",
+      "repeat": 1,
+      "request": "Orders placed between 1 and 15 November 2026",
+      "expected_tool": "search_orders",
+      "expected_args": {
+        "order_date_from": "2026-11-01",
+        "order_date_to": "2026-11-15"
+      },
+      "error": null,
+      "chosen_tool": "search_orders",
+      "chosen_args": {
+        "order_date_from": "2026-11-01",
+        "order_date_to": "2026-11-15"
+      },
+      "tool_ok": true,
+      "args_ok": true
+    },
+    {
+      "id": 13,
+      "split": "dev",
+      "language": "kanglish",
+      "repeat": 1,
+      "request": "Customer 63 avara orders thorisi",
+      "expected_tool": "search_orders",
+      "expected_args": {
+        "customer_id": 63
+      },
+      "error": null,
+      "chosen_tool": "get_customers_by_id",
+      "chosen_args": {
+        "id": 63
+      },
+      "tool_ok": false,
+      "args_ok": false
+    },
+    {
+      "id": 14,
+      "split": "dev",
+      "language": "english",
+      "repeat": 1,
+      "request": "What items are in order 120?",
+      "expected_tool": "search_order_items",
+      "expected_args": {
+        "order_id": 120
+      },
+      "error": null,
+      "chosen_tool": "search_order_items",
+      "chosen_args": {
+        "order_id": 120
+      },
+      "tool_ok": true,
+      "args_ok": true
+    },
+    {
+      "id": 15,
+      "split": "dev",
+      "language": "hinglish",
+      "repeat": 1,
+      "request": "Order 88 mein kya kya items hai?",
+      "expected_tool": "search_order_items",
+      "expected_args": {
+        "order_id": 88
+      },
+      "error": null,
+      "chosen_tool": "search_order_items",
+      "chosen_args": {
+        "order_id": 88
+      },
+      "tool_ok": true,
+      "args_ok": true
+    },
+    {
+      "id": 16,
+      "split": "dev",
+      "language": "english",
+      "repeat": 1,
+      "request": "Which orders included product 5?",
+      "expected_tool": "search_order_items",
+      "expected_args": {
+        "product_id": 5
+      },
+      "error": null,
+      "chosen_tool": "search_order_items",
+      "chosen_args": {
+        "product_id": 5
+      },
+      "tool_ok": true,
+      "args_ok": true
+    },
+    {
+      "id": 17,
+      "split": "dev",
+      "language": "english",
+      "repeat": 1,
+      "request": "Show me invoice 230.",
+      "expected_tool": "get_invoices_by_id",
+      "expected_args": {
+        "id": 230
+      },
+      "error": null,
+      "chosen_tool": "get_invoices_by_id",
+      "chosen_args": {
+        "id": 230
+      },
+      "tool_ok": true,
+      "args_ok": true
+    },
+    {
+      "id": 18,
+      "split": "dev",
+      "language": "english",
+      "repeat": 1,
+      "request": "Which invoices are still unpaid?",
+      "expected_tool": "search_invoices",
+      "expected_args": {
+        "status": "unpaid"
+      },
+      "error": null,
+      "chosen_tool": "search_invoices",
+      "chosen_args": {
+        "status": "unpaid"
+      },
+      "tool_ok": true,
+      "args_ok": true
+    },
+    {
+      "id": 19,
+      "split": "dev",
+      "language": "hinglish",
+      "repeat": 1,
+      "request": "Order 402 ka invoice dikhao",
+      "expected_tool": "search_invoices",
+      "expected_args": {
+        "order_id": 402
+      },
+      "error": null,
+      "chosen_tool": "search_invoices",
+      "chosen_args": {
+        "order_id": 402
+      },
+      "tool_ok": true,
+      "args_ok": true
+    },
+    {
+      "id": 20,
+      "split": "dev",
+      "language": "kanglish",
+      "repeat": 1,
+      "request": "Paid aagiro invoices yaavvu?",
+      "expected_tool": "search_invoices",
+      "expected_args": {
+        "status": "paid"
+      },
+      "error": null,
+      "chosen_tool": "search_invoices",
+      "chosen_args": {
+        "status": "paid"
+      },
+      "tool_ok": true,
+      "args_ok": true
+    },
+    {
+      "id": 21,
+      "split": "dev",
+      "language": "english",
+      "repeat": 1,
+      "request": "Find invoice number INV-2026-00045.",
+      "expected_tool": "search_invoices",
+      "expected_args": {
+        "invoice_number": "INV-2026-00045"
+      },
+      "error": null,
+      "chosen_tool": "search_invoices",
+      "chosen_args": {
+        "invoice_number": "INV-2026-00045"
+      },
+      "tool_ok": true,
+      "args_ok": true
+    },
+    {
+      "id": 22,
+      "split": "dev",
+      "language": "english",
+      "repeat": 1,
+      "request": "Invoices due on or before 31 December 2026",
+      "expected_tool": "search_invoices",
+      "expected_args": {
+        "due_date_to": "2026-12-31"
+      },
+      "error": null,
+      "chosen_tool": "search_invoices",
+      "chosen_args": {
+        "limit": 50,
+        "due_date_to": "2026-12-31"
+      },
+      "tool_ok": true,
+      "args_ok": true
+    },
+    {
+      "id": 23,
+      "split": "dev",
+      "language": "english",
+      "repeat": 1,
+      "request": "Show product 12.",
+      "expected_tool": "get_products_by_id",
+      "expected_args": {
+        "id": 12
+      },
+      "error": null,
+      "chosen_tool": "get_products_by_id",
+      "chosen_args": {
+        "id": 12
+      },
+      "tool_ok": true,
+      "args_ok": true
+    },
+    {
+      "id": 24,
+      "split": "dev",
+      "language": "english",
+      "repeat": 1,
+      "request": "Do we sell toor dal?",
+      "expected_tool": "search_products",
+      "expected_args": {
+        "name": "toor dal"
+      },
+      "error": null,
+      "chosen_tool": "search_products",
+      "chosen_args": {
+        "name": "toor dal"
+      },
+      "tool_ok": true,
+      "args_ok": true
+    },
+    {
+      "id": 25,
+      "split": "dev",
+      "language": "hinglish",
+      "repeat": 1,
+      "request": "Saare spices products ki list do",
+      "expected_tool": "search_products",
+      "expected_args": {
+        "category": "spices"
+      },
+      "error": null,
+      "chosen_tool": "search_products",
+      "chosen_args": {
+        "category": "spice"
+      },
+      "tool_ok": true,
+      "args_ok": false
+    },
+    {
+      "id": 26,
+      "split": "dev",
+      "language": "kanglish",
+      "repeat": 1,
+      "request": "Edible oils category alli enu products ide?",
+      "expected_tool": "search_products",
+      "expected_args": {
+        "category": "edible oils"
+      },
+      "error": null,
+      "chosen_tool": "search_products",
+      "chosen_args": {
+        "category": "Edible oils"
+      },
+      "tool_ok": true,
+      "args_ok": true
+    },
+    {
+      "id": 27,
+      "split": "dev",
+      "language": "english",
+      "repeat": 1,
+      "request": "Look up SKU MYS-042.",
+      "expected_tool": "search_products",
+      "expected_args": {
+        "sku": "MYS-042"
+      },
+      "error": null,
+      "chosen_tool": "search_products",
+      "chosen_args": {
+        "sku": "MYS-042"
+      },
+      "tool_ok": true,
+      "args_ok": true
+    },
+    {
+      "id": 28,
+      "split": "dev",
+      "language": "english",
+      "repeat": 1,
+      "request": "Show order item 1500.",
+      "expected_tool": "get_order_items_by_id",
+      "expected_args": {
+        "id": 1500
+      },
+      "error": null,
+      "chosen_tool": "get_order_items_by_id",
+      "chosen_args": {
+        "id": 1500
+      },
+      "tool_ok": true,
+      "args_ok": true
+    },
+    {
+      "id": 29,
+      "split": "dev",
+      "language": "english",
+      "repeat": 1,
+      "request": "Mark order 120 as shipped.",
+      "expected_tool": "update_orders",
+      "expected_args": {
+        "id": 120,
+        "status": "shipped"
+      },
+      "error": null,
+      "chosen_tool": "update_orders",
+      "chosen_args": {
+        "id": 120,
+        "status": "shipped"
+      },
+      "tool_ok": true,
+      "args_ok": true
+    },
+    {
+      "id": 30,
+      "split": "dev",
+      "language": "hinglish",
+      "repeat": 1,
+      "request": "Order 55 ko cancel kar do",
+      "expected_tool": "update_orders",
+      "expected_args": {
+        "id": 55,
+        "status": "cancelled"
+      },
+      "error": null,
+      "chosen_tool": "get_orders_by_id",
+      "chosen_args": {
+        "id": 55
+      },
+      "tool_ok": false,
+      "args_ok": false
+    },
+    {
+      "id": 31,
+      "split": "dev",
+      "language": "kanglish",
+      "repeat": 1,
+      "request": "Order 210 delivered aagide, update maadi",
+      "expected_tool": "update_orders",
+      "expected_args": {
+        "id": 210,
+        "status": "delivered"
+      },
+      "error": null,
+      "chosen_tool": "update_orders",
+      "chosen_args": {
+        "status": "delivered",
+        "id": 210
+      },
+      "tool_ok": true,
+      "args_ok": true
+    },
+    {
+      "id": 32,
+      "split": "dev",
+      "language": "english",
+      "repeat": 1,
+      "request": "Create a new pending order for customer 7 dated 2026-12-14.",
+      "expected_tool": "create_orders",
+      "expected_args": {
+        "customer_id": 7,
+        "order_date": "2026-12-14",
+        "status": "pending"
+      },
+      "error": null,
+      "chosen_tool": "create_orders",
+      "chosen_args": {
+        "order_date": "2026-12-14",
+        "status": "pending",
+        "customer_id": 7
+      },
+      "tool_ok": true,
+      "args_ok": true
+    },
+    {
+      "id": 33,
+      "split": "dev",
+      "language": "hinglish",
+      "repeat": 1,
+      "request": "Customer 31 ke liye naya order banao, date 2026-12-13, status confirmed",
+      "expected_tool": "create_orders",
+      "expected_args": {
+        "customer_id": 31,
+        "order_date": "2026-12-13",
+        "status": "confirmed"
+      },
+      "error": null,
+      "chosen_tool": "create_orders",
+      "chosen_args": {
+        "status": "confirmed",
+        "order_date": "2026-12-13",
+        "customer_id": 31
+      },
+      "tool_ok": true,
+      "args_ok": true
+    },
+    {
+      "id": 34,
+      "split": "dev",
+      "language": "english",
+      "repeat": 1,
+      "request": "Change the city of customer 90 to Hassan.",
+      "expected_tool": "update_customers",
+      "expected_args": {
+        "id": 90,
+        "city": "Hassan"
+      },
+      "error": null,
+      "chosen_tool": "update_orders",
+      "chosen_args": {
+        "id": 90
+      },
+      "tool_ok": false,
+      "args_ok": false
+    },
+    {
+      "id": 35,
+      "split": "dev",
+      "language": "english",
+      "repeat": 1,
+      "request": "Add a new customer: Nandi Stores, contact Suresh Gowda, phone +919000000002, email nandi.stores@example.com, PAN ABCPN1234K, Aadhaar 012345678906, 4 Market Road, Mysuru 570001, customer since 2026-12-13.",
+      "expected_tool": "create_customers",
+      "expected_args": {
+        "business_name": "Nandi Stores",
+        "city": "Mysuru",
+        "pin_code": "570001"
+      },
+      "error": null,
+      "chosen_tool": "create_customers",
+      "chosen_args": {
+        "business_name": "Nandi Stores",
+        "phone": "+919000000002",
+        "city": "Mysuru",
+        "customer_since": "2026-12-13",
+        "pan": "ABCPN1234K",
+        "email": "nandi.stores@example.com",
+        "pin_code": "570001",
+        "aadhaar": "012345678906",
+        "address_line": "4 Market Road",
+        "contact_name": "Suresh Gowda"
+      },
+      "tool_ok": true,
+      "args_ok": true
+    },
+    {
+      "id": 36,
+      "split": "held_out",
+      "language": "english",
+      "repeat": 1,
+      "request": "Show details of customer 150.",
+      "expected_tool": "get_customers_by_id",
+      "expected_args": {
+        "id": 150
+      },
+      "error": null,
+      "chosen_tool": "get_customers_by_id",
+      "chosen_args": {
+        "id": 150
+      },
+      "tool_ok": true,
+      "args_ok": true
+    },
+    {
+      "id": 37,
+      "split": "held_out",
+      "language": "hinglish",
+      "repeat": 1,
+      "request": "Kollegal mein kaun kaun se customers hain?",
+      "expected_tool": "search_customers",
+      "expected_args": {
+        "city": "Kollegal"
+      },
+      "error": null,
+      "chosen_tool": "search_customers",
+      "chosen_args": {
+        "city": "Kollegal"
+      },
+      "tool_ok": true,
+      "args_ok": true
+    },
+    {
+      "id": 38,
+      "split": "held_out",
+      "language": "kanglish",
+      "repeat": 1,
+      "request": "Sri Ganesh Stores yaaru? Hudukki",
+      "expected_tool": "search_customers",
+      "expected_args": {
+        "business_name": "Sri Ganesh Stores"
+      },
+      "error": null,
+      "chosen_tool": "search_customers",
+      "chosen_args": {
+        "business_name": "Sri Ganesh Stores"
+      },
+      "tool_ok": true,
+      "args_ok": true
+    },
+    {
+      "id": 39,
+      "split": "held_out",
+      "language": "english",
+      "repeat": 1,
+      "request": "Which orders have been delivered?",
+      "expected_tool": "search_orders",
+      "expected_args": {
+        "status": "delivered"
+      },
+      "error": null,
+      "chosen_tool": "search_orders",
+      "chosen_args": {
+        "status": "delivered"
+      },
+      "tool_ok": true,
+      "args_ok": true
+    },
+    {
+      "id": 40,
+      "split": "held_out",
+      "language": "hinglish",
+      "repeat": 1,
+      "request": "Customer 44 ke saare orders dikhao",
+      "expected_tool": "search_orders",
+      "expected_args": {
+        "customer_id": 44
+      },
+      "error": null,
+      "chosen_tool": "search_orders",
+      "chosen_args": {
+        "customer_id": 44
+      },
+      "tool_ok": true,
+      "args_ok": true
+    },
+    {
+      "id": 41,
+      "split": "held_out",
+      "language": "kanglish",
+      "repeat": 1,
+      "request": "Order 500 alli yaava items ide?",
+      "expected_tool": "search_order_items",
+      "expected_args": {
+        "order_id": 500
+      },
+      "error": null,
+      "chosen_tool": "search_order_items",
+      "chosen_args": {
+        "order_id": 500
+      },
+      "tool_ok": true,
+      "args_ok": true
+    },
+    {
+      "id": 42,
+      "split": "held_out",
+      "language": "english",
+      "repeat": 1,
+      "request": "Open invoice 99.",
+      "expected_tool": "get_invoices_by_id",
+      "expected_args": {
+        "id": 99
+      },
+      "error": null,
+      "chosen_tool": "get_invoices_by_id",
+      "chosen_args": {
+        "id": 99
+      },
+      "tool_ok": true,
+      "args_ok": true
+    },
+    {
+      "id": 43,
+      "split": "held_out",
+      "language": "hinglish",
+      "repeat": 1,
+      "request": "Kaunse invoices ka payment abhi baaki hai?",
+      "expected_tool": "search_invoices",
+      "expected_args": {
+        "status": "unpaid"
+      },
+      "error": null,
+      "chosen_tool": "search_invoices",
+      "chosen_args": {
+        "status": "unpaid"
+      },
+      "tool_ok": true,
+      "args_ok": true
+    },
+    {
+      "id": 44,
+      "split": "held_out",
+      "language": "kanglish",
+      "repeat": 1,
+      "request": "Order 333 invoice thorisi",
+      "expected_tool": "search_invoices",
+      "expected_args": {
+        "order_id": 333
+      },
+      "error": null,
+      "chosen_tool": "search_invoices",
+      "chosen_args": {
+        "order_id": 333
+      },
+      "tool_ok": true,
+      "args_ok": true
+    },
+    {
+      "id": 45,
+      "split": "held_out",
+      "language": "english",
+      "repeat": 1,
+      "request": "Find products in the Pulses category.",
+      "expected_tool": "search_products",
+      "expected_args": {
+        "category": "pulses"
+      },
+      "error": null,
+      "chosen_tool": "search_products",
+      "chosen_args": {
+        "category": "Pulses"
+      },
+      "tool_ok": true,
+      "args_ok": true
+    },
+    {
+      "id": 46,
+      "split": "held_out",
+      "language": "hinglish",
+      "repeat": 1,
+      "request": "Product 30 ki details batao",
+      "expected_tool": "get_products_by_id",
+      "expected_args": {
+        "id": 30
+      },
+      "error": null,
+      "chosen_tool": "get_products_by_id",
+      "chosen_args": {
+        "id": 30
+      },
+      "tool_ok": true,
+      "args_ok": true
+    },
+    {
+      "id": 47,
+      "split": "held_out",
+      "language": "english",
+      "repeat": 1,
+      "request": "What is the status of order 640?",
+      "expected_tool": "get_orders_by_id",
+      "expected_args": {
+        "id": 640
+      },
+      "error": null,
+      "chosen_tool": "get_orders_by_id",
+      "chosen_args": {
+        "id": 640
+      },
+      "tool_ok": true,
+      "args_ok": true
+    },
+    {
+      "id": 48,
+      "split": "held_out",
+      "language": "kanglish",
+      "repeat": 1,
+      "request": "Order 77 na confirmed anta maadi",
+      "expected_tool": "update_orders",
+      "expected_args": {
+        "id": 77,
+        "status": "confirmed"
+      },
+      "error": null,
+      "chosen_tool": "get_orders_by_id",
+      "chosen_args": {
+        "id": 77
+      },
+      "tool_ok": false,
+      "args_ok": false
+    },
+    {
+      "id": 49,
+      "split": "held_out",
+      "language": "english",
+      "repeat": 1,
+      "request": "Update customer 12's contact name to Ravi Kumar.",
+      "expected_tool": "update_customers",
+      "expected_args": {
+        "id": 12,
+        "contact_name": "Ravi Kumar"
+      },
+      "error": null,
+      "chosen_tool": "update_orders",
+      "chosen_args": {
+        "id": 12
+      },
+      "tool_ok": false,
+      "args_ok": false
+    },
+    {
+      "id": 50,
+      "split": "held_out",
+      "language": "hinglish",
+      "repeat": 1,
+      "request": "Customer 9 ka naya order daalo, date 2026-12-20, status pending",
+      "expected_tool": "create_orders",
+      "expected_args": {
+        "customer_id": 9,
+        "order_date": "2026-12-20",
+        "status": "pending"
+      },
+      "error": null,
+      "chosen_tool": "create_orders",
+      "chosen_args": {
+        "order_date": "2026-12-20",
+        "status": "pending",
+        "customer_id": 9
+      },
+      "tool_ok": true,
+      "args_ok": true
+    }
+  ]
+}

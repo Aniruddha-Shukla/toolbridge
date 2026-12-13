@@ -42,6 +42,36 @@ TOOLBRIDGE_API_KEY=<admin key> uv run python -m gateway.approvals list
 TOOLBRIDGE_API_KEY=<admin key> uv run python -m gateway.approvals approve <id>
 ```
 
+## Evaluation results
+
+**PII detection** (`uv run python -m evals.score_pii`, 100 labelled strings, 38 with no
+PII; [ADR 0010](docs/decisions/0010-pii-masking-with-presidio.md)):
+
+| Type | Precision | Recall |
+|---|---|---|
+| Aadhaar | 0.952 | 1.000 |
+| PAN | 1.000 | 1.000 |
+| Indian mobile | 0.923 | 0.960 |
+| Email | 1.000 | 1.000 |
+
+**Tool selection** (`uv run python -m evals.run_evals`, 50 requests in English, Hinglish
+and Kanglish; [ADR 0011](docs/decisions/0011-tool-selection-evals.md)), model
+`gemini-3.5-flash-lite`, temperature 0. Six descriptions were rewritten from the **dev**
+failures only (`generator/describe_tools.py`, then reviewed); the held-out tasks were
+never shown to the rewriter.
+
+| Descriptions | Dev tool (35) | Dev args (35) | Held-out tool (15) | Held-out args (15) |
+|---|---|---|---|---|
+| Generated (before) | 0.914 | 0.886 | 0.867 | 0.867 |
+| Rewritten from dev failures (after) | 1.000 | 0.971 | 1.000 | 1.000 |
+
+The held-out gain is 2 tasks out of 15, a small sample. Temperature 0 is not fully
+repeatable either: three identical held-out runs with the new descriptions scored 15, 14
+and 15 (mean 0.978; the Kanglish "Order 77 na confirmed anta maadi" was once read as a
+lookup instead of a change). The misses the rewrite fixed were write requests read as
+lookups and `update_orders` picked for a customer change. Results:
+`evals/results/before.json`, `after.json`, `after_variance.json`.
+
 ## Repository layout
 
 | Folder | What it holds |
@@ -52,6 +82,6 @@ TOOLBRIDGE_API_KEY=<admin key> uv run python -m gateway.approvals approve <id>
 | `config/` | `users.yaml` (API key hashes -> user, role), `policies.yaml` (default-deny rules) |
 | `tools/` | The generated `registry.json` |
 | `connectors/` | Code that talks to target systems (Postgres) |
-| `evals/` | Labelled PII cases and their scorer (`uv run python -m evals.score_pii`) |
+| `evals/` | Labelled PII cases and their scorer; tool-selection tasks and the Gemini eval runner |
 | `docs/` | Architecture, build plan, build log and design decisions (ADRs) |
 | `tests/` | pytest tests, one folder per area |

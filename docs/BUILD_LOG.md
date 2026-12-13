@@ -302,3 +302,112 @@ Append one entry per session: date, what changed, how it was verified, open issu
 - Gateway start-up is ~4 s slower (importing Presidio/spaCy).
 - Still open from Phase 4: connect Claude Code with a key per role and try it end to end.
 - Before Phase 6: put `GEMINI_API_KEY` in `.env` yourself (never in chat).
+
+---
+
+## 2026-12-13: Phase 6, tool-selection evals (built; not yet run)
+
+**What changed**
+- Merged `phase-5` into `main` and pushed (`e5cd49a`); Phase 6 on `phase-6`.
+- New dependency: `google-genai` 3.9 (Gemini API, named in PHASE_PROMPTS for the evals).
+  New `.env` variables `GEMINI_API_KEY` and `GEMINI_MODEL` (placeholders in `.env.example`).
+- `evals/tasks.yaml`: 50 requests (27 English, 13 Hinglish, 10 Kanglish), every one of
+  the 14 tools at least once, expected tool and key arguments; 35 dev / 15 held-out.
+- `evals/gemini.py`: the only `google-genai` user. Temperature 0, seed 0, function-calling
+  mode ANY, automatic function calling off, 1,024 output tokens per call, a hard call limit.
+- `evals/run_evals.py`: tool and key-argument accuracy, dev and held-out separate (and per
+  language), `--repeats` for variance, `--max-calls` checked before the first call,
+  `--dry-run`, `--list-models`; results with date, model and a hash of the descriptions.
+- `generator/describe_tools.py`: rewrites descriptions of tools involved in **dev**
+  failures (held-out records dropped on read) into `generator/description_overrides.yaml`,
+  which `generator/generate.py` now applies (descriptions only; unknown tools are errors).
+- ADRs 0011 (eval design) and 0012 (overrides file). ARCHITECTURE table and README (an
+  evaluation results section: PII numbers, and an empty tool-selection table) updated.
+
+**How it was verified**
+- `uv run python -m evals.run_evals --dry-run`: 50 tasks, 50 planned calls under the limit
+  of 60, all 14 tool declarations built by the SDK offline; without a key the real run
+  stops with "Set GEMINI_API_KEY in .env first".
+- Tests with a fake Gemini client (no API calls): perfect answers score 1.0; a wrong
+  held-out answer moves only held-out scores; API errors score as misses; a run over the
+  limit makes zero calls; the client refuses calls past its limit; requests use
+  temperature 0, mode ANY and the registry's exact schemas; the rewriter sends no
+  held-out request in any prompt (a mutation that let held-out failures in fails 2 tests).
+- Overrides: only descriptions change, unknown tools and malformed files are errors,
+  `generator.generate --check` still says the registry is up to date.
+
+**Open issues (Phase 6 is not finished)**
+- Needs `GEMINI_API_KEY` in `.env` (the user adds it themself). Then:
+  1. `uv run python -m evals.run_evals --list-models`, pick one, set `GEMINI_MODEL`, and
+     record it in ADR 0011.
+  2. `uv run python -m evals.run_evals --out before` (baseline, logged here before rewriting).
+  3. `uv run python -m generator.describe_tools`, review the overrides, then
+     `uv run python -m generator.generate`.
+  4. `uv run python -m evals.run_evals --out after`; keep the overrides only if held-out
+     improves; fill in the README table.
+  5. Optionally `--repeats 3 --max-calls 160` once, to measure run-to-run variance.
+- Checked against the real API (first attempt below): Gemini accepts our JSON Schemas
+  (`format: date`, `additionalProperties: false`) as `parameters_json_schema`.
+
+**First baseline attempt (discarded)**
+- `GEMINI_MODEL=models/gemini-3.8-flash`, `uv run python -m evals.run_evals --out before`
+  took ~25 minutes: 3 calls got 503 "high demand", 26 got 429. The key is on the **free
+  tier: 20 generate requests per model per day**. The 21 answered requests (all dev)
+  scored 20 right (the miss: "Do we sell toor dal?" searched `name: "toor"`). No held-out
+  answers, so the results file was deleted, not used as a baseline. No money was spent.
+- Fixed in the runner: a 429 now stops the run at once and writes nothing; a 503 is
+  retried twice (10 s, 30 s; every try counts towards `--max-calls`); progress per task;
+  results carry `complete`, and `describe_tools` refuses incomplete results. 6 new tests.
+- To finish Phase 6, a full cycle needs about 115 requests on one model in one day:
+  enable billing on the key's project, or use a model whose free daily limit is larger.
+
+**Baseline (before any rewriting), 2026-12-13 11:27 UTC**
+- Model `models/gemini-3.5-flash-lite` (free tier: 15 requests a minute, so `--pace 5`).
+  `uv run python -m evals.run_evals --out before --pace 5`: 50 calls, complete, no errors.
+  An earlier try without `--pace` stopped at task 15 on the per-minute limit (nothing written).
+- Dev (35): tool 0.914, args 0.886. Held-out (15): tool 0.867, args 0.867.
+- Dev misses: "Customer 63 avara orders thorisi" -> get_customers_by_id; "Order 55 ko cancel
+  kar do" -> get_orders_by_id; "Change the city of customer 90 to Hassan" -> update_orders;
+  "Saare spices products ki list do" -> right tool, `category: "spice"`.
+  (Held-out misses are not looked at here; they are in evals/results/before.json.)
+
+**Rewrite, review and after (2026-12-13)**
+- `uv run python -m generator.describe_tools --pace 5`: 6 tools involved in the 4 dev
+  failures got new descriptions (get_customers_by_id, get_orders_by_id, search_orders,
+  search_products, update_customers, update_orders).
+- Review (by Claude, as the reviewer step), applied before regenerating:
+  - three example calls reused dev-task values (`customer_id: 63`, `id 90 -> Hassan`,
+    `id 55 -> cancelled`); replaced with neutral ones so dev scores are not inflated;
+  - removed a sentence telling the model to search "spice" for "spices" (advice tuned to
+    one dev miss);
+  - "before-and-after preview" corrected to "a preview of the change" (the preview shows
+    the SQL and the current rows);
+  - `clean()` now turns the answer into one plain paragraph (no line breaks or *emphasis*).
+- Mistake on the way: my first review script emptied the overrides file before saving,
+  and the save failed, losing the proposals. I restored the file from git and reran the
+  rewriter (6 calls); at temperature 0 it gave the same text.
+- `uv run python -m generator.generate` (6 description lines changed in the registry),
+  then `uv run python -m evals.run_evals --out after --pace 5`: complete, no errors.
+
+| | Dev tool | Dev args | Held-out tool | Held-out args |
+|---|---|---|---|---|
+| before | 0.914 (32/35) | 0.886 (31/35) | 0.867 (13/15) | 0.867 (13/15) |
+| after | 1.000 (35/35) | 0.971 (34/35) | 1.000 (15/15) | 1.000 (15/15) |
+
+- Held-out improved, so the overrides are **kept** (BUILD_PLAN check 3). The remaining dev
+  miss: "Saare spices products ki list do" -> `category: "spice"` (a partial-match search
+  that would return the same rows; the scorer counts it wrong).
+- Variance: `--split held_out --repeats 3` with the new descriptions: 15, 14, 15 (mean
+  0.978, min 0.933, max 1.0; 47 calls including 2 retries after 503s). The one flip:
+  "Order 77 na confirmed anta maadi" -> `get_orders_by_id`. So temperature 0 is not fully
+  deterministic; differences of one task are noise.
+- API use today: about 175 requests on the free tier (no charge).
+
+**Open issues**
+- Scoring is exact on key arguments; for "contains" filters a shorter fragment ("toor",
+  "spice") returns a superset and could reasonably count as right. Changing the scorer
+  now would mean tuning the metric after seeing results; consider it with new tasks.
+- 15 held-out tasks is small; a larger held-out set would make before/after differences
+  more meaningful.
+- Lessons that hold for every tool ("do not use get_* to change data") could move into
+  `generator/tool_builder.py` so they do not depend on overrides.
