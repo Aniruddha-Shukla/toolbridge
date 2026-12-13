@@ -346,5 +346,17 @@ Append one entry per session: date, what changed, how it was verified, open issu
   4. `uv run python -m evals.run_evals --out after`; keep the overrides only if held-out
      improves; fill in the README table.
   5. Optionally `--repeats 3 --max-calls 160` once, to measure run-to-run variance.
-- Not checked yet against the real API: that Gemini accepts our JSON Schemas
+- Checked against the real API (first attempt below): Gemini accepts our JSON Schemas
   (`format: date`, `additionalProperties: false`) as `parameters_json_schema`.
+
+**First baseline attempt (discarded)**
+- `GEMINI_MODEL=models/gemini-3.8-flash`, `uv run python -m evals.run_evals --out before`
+  took ~25 minutes: 3 calls got 503 "high demand", 26 got 429. The key is on the **free
+  tier: 20 generate requests per model per day**. The 21 answered requests (all dev)
+  scored 20 right (the miss: "Do we sell toor dal?" searched `name: "toor"`). No held-out
+  answers, so the results file was deleted, not used as a baseline. No money was spent.
+- Fixed in the runner: a 429 now stops the run at once and writes nothing; a 503 is
+  retried twice (10 s, 30 s; every try counts towards `--max-calls`); progress per task;
+  results carry `complete`, and `describe_tools` refuses incomplete results. 6 new tests.
+- To finish Phase 6, a full cycle needs about 115 requests on one model in one day:
+  enable billing on the key's project, or use a model whose free daily limit is larger.
