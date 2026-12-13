@@ -1,0 +1,9 @@
+# REST API systems whose tools come from an OpenAPI spec. Read by generator/generate.py,
+# which passes each entry to generator/openapi_parser.py (ADR 0013). The key is the
+# system's short name: it starts every tool name (erpnext_list_customers).
+#
+# spec:           the OpenAPI 3.1 file, relative to the repository
+# response_field: the field of every JSON response that holds the result (ERPNext: data)
+erpnext:
+  spec: connectors/erpnext/openapi.yaml
+  response_field: data

@@ -22,7 +22,7 @@ def gateway_ready(gateway, clean_gateway_db, reseed_afterwards):
 
 
 def request_new_order(gateway, caller) -> int:
-    result = gateway.pipeline.run_call(caller, "create_orders", NEW_ORDER)
+    result = gateway.pipeline.run_call(caller, "demo_create_orders", NEW_ORDER)
     return result["approval_id"]
 
 
@@ -35,7 +35,7 @@ def test_write_returns_pending_with_preview_and_changes_nothing(
 ):
     before = demo_db_value("SELECT status AS value FROM orders WHERE id = 3")
     result = gateway_ready.pipeline.run_call(
-        callers["sam"], "update_orders", {"id": 3, "status": "cancelled"}
+        callers["sam"], "demo_update_orders", {"id": 3, "status": "cancelled"}
     )
 
     assert result["status"] == "pending_approval"
@@ -53,7 +53,7 @@ def test_update_of_a_missing_row_is_refused_before_any_approval(gateway_ready, c
 
     with pytest.raises(ToolCallError, match="No orders row with id 999999"):
         gateway_ready.pipeline.run_call(
-            callers["sam"], "update_orders", {"id": 999999, "status": "shipped"}
+            callers["sam"], "demo_update_orders", {"id": 999999, "status": "shipped"}
         )
     assert gateway_ready.approvals.list_pending() == []
 
@@ -149,15 +149,15 @@ def test_unknown_approval_id_is_refused(gateway_ready, callers):
 
 
 def test_approved_write_runs_as_tb_writer(gateway_ready):
-    assert gateway_ready.writer.current_user() == "tb_writer"
-    assert gateway_ready.reader.current_user() == "tb_reader"
+    assert gateway_ready.writers["demo"].current_user() == "tb_writer"
+    assert gateway_ready.readers["demo"].current_user() == "tb_reader"
 
 
 def test_write_that_fails_in_the_database_is_marked_failed(gateway_ready, callers):
     # customer 999999 does not exist: the foreign key stops the INSERT.
     result = gateway_ready.pipeline.run_call(
         callers["sam"],
-        "create_orders",
+        "demo_create_orders",
         {"customer_id": 999999, "order_date": "2026-12-12", "status": "pending"},
     )
     outcome = gateway_ready.approvals.approve(callers["ada"], result["approval_id"])

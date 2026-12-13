@@ -1,7 +1,8 @@
 """Runs tools against a Postgres target, using parameterised SQLAlchemy Core queries.
 
-Called by gateway.pipeline (reads, and previews of writes) and gateway.approvals
-(approved writes). It receives a tool's `binding` (from tools/registry.json) and
+Implements connectors.base.Connector. Called by gateway.pipeline (reads, and previews
+of writes) and gateway.approvals (approved writes), for tools whose system has
+`kind: postgres` in tools/registry.json. It receives a tool's `binding` and
 arguments the pipeline has already validated. It never sees request headers or the
 caller's API key: it connects as one of the gateway's own roles. The gateway makes two
 connectors: one as tb_reader (SELECT only) for reads and previews, and one as tb_writer
@@ -30,13 +31,7 @@ from sqlalchemy import (
     update,
 )
 
-
-class BindingError(ValueError):
-    """The registry refers to a table or column that the database does not have."""
-
-
-class NoSuchRow(ValueError):
-    """An update names an id that does not exist, so there is nothing to change."""
+from connectors.base import BindingError, NoSuchRow
 
 
 class PostgresConnector:
@@ -56,6 +51,14 @@ class PostgresConnector:
             database=database,
         )
         return cls(create_engine(url, pool_pre_ping=True))
+
+    def start(self, bindings: list[dict]) -> None:
+        """At startup: read the live schema and check every binding against it."""
+        self.load_schema()
+        self.check_bindings(bindings)
+
+    def close(self) -> None:
+        self.engine.dispose()
 
     def load_schema(self) -> None:
         """Read table definitions from the database once, at startup."""

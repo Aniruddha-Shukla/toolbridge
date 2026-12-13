@@ -39,8 +39,14 @@ SPLITS = ["dev", "held_out"]
 DEFAULT_MAX_CALLS = 60  # 50 tasks + a little room; raise it deliberately for --repeats
 
 
+# The 50 tasks are about the demo database. ERPNext's tools (Phase 7) are left out so the
+# scores stay comparable with the Phase 6 results.
+EVAL_SYSTEM = "demo"
+
+
 def load_tools(path: Path = REGISTRY_FILE) -> list[dict]:
-    return json.loads(path.read_text(encoding="utf-8"))["tools"]
+    tools = json.loads(path.read_text(encoding="utf-8"))["tools"]
+    return [tool for tool in tools if tool["system"] == EVAL_SYSTEM]
 
 
 def load_tasks(tools: list[dict], path: Path = TASKS_FILE) -> list[dict]:

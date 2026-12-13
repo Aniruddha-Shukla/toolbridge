@@ -12,23 +12,44 @@ from gateway.policy import PolicyError, load_policy
 from gateway.settings import DEFAULT_POLICIES_FILE, DEFAULT_REGISTRY_FILE
 
 READ_TOOLS = [
-    "get_customers_by_id",
-    "search_customers",
-    "get_invoices_by_id",
-    "search_invoices",
-    "get_order_items_by_id",
-    "search_order_items",
-    "get_orders_by_id",
-    "search_orders",
-    "get_products_by_id",
-    "search_products",
+    "demo_get_customers_by_id",
+    "demo_search_customers",
+    "demo_get_invoices_by_id",
+    "demo_search_invoices",
+    "demo_get_order_items_by_id",
+    "demo_search_order_items",
+    "demo_get_orders_by_id",
+    "demo_search_orders",
+    "demo_get_products_by_id",
+    "demo_search_products",
+    "erpnext_list_customers",
+    "erpnext_get_customer",
+    "erpnext_list_items",
+    "erpnext_get_item",
+    "erpnext_list_sales_orders",
+    "erpnext_get_sales_order",
 ]
-WRITE_TOOLS = ["create_customers", "update_customers", "create_orders", "update_orders"]
+WRITE_TOOLS = [
+    "demo_create_customers",
+    "demo_update_customers",
+    "demo_create_orders",
+    "demo_update_orders",
+    "erpnext_create_customer",
+    "erpnext_update_customer",
+    "erpnext_create_sales_order",
+]
+SALES_WRITES = {
+    "demo_create_customers",
+    "demo_create_orders",
+    "demo_update_orders",
+    "erpnext_create_customer",
+    "erpnext_create_sales_order",
+}
 
 # role -> the tools it may call. Every other (role, tool) pair must be denied.
 EXPECTED_ALLOWED = {
     "viewer": set(READ_TOOLS),
-    "sales": set(READ_TOOLS) | {"create_customers", "create_orders", "update_orders"},
+    "sales": set(READ_TOOLS) | SALES_WRITES,
     "admin": set(READ_TOOLS) | set(WRITE_TOOLS),
 }
 # Roles with no rules, including near-misses of real ones.
@@ -104,7 +125,7 @@ def test_header_plus_one_rule_is_valid(tmp_path):
     path = tmp_path / "policies.yaml"
     path.write_text(HEADER + "rules:\n  - {role: viewer, access: read, tools: ['*']}")
     policy = load_policy(path)
-    assert policy.is_allowed("viewer", "search_orders", "read")
+    assert policy.is_allowed("viewer", "demo_search_orders", "read")
     assert not policy.can_see_unmasked_pii("admin")
 
 

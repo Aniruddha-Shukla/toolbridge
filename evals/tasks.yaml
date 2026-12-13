@@ -14,299 +14,299 @@ tasks:
     split: dev
     language: english
     request: "Show me customer 42."
-    tool: get_customers_by_id
+    tool: demo_get_customers_by_id
     args: {id: 42}
   - id: 2
     split: dev
     language: english
     request: "Which customers are in Mandya?"
-    tool: search_customers
+    tool: demo_search_customers
     args: {city: "Mandya"}
   - id: 3
     split: dev
     language: hinglish
     request: "Hunsur wale saare customers dikhao"
-    tool: search_customers
+    tool: demo_search_customers
     args: {city: "Hunsur"}
   - id: 4
     split: dev
     language: kanglish
     request: "Nanjangud alli iro customers list kodi"
-    tool: search_customers
+    tool: demo_search_customers
     args: {city: "Nanjangud"}
   - id: 5
     split: dev
     language: english
     request: "Find the shop called Kaveri Traders."
-    tool: search_customers
+    tool: demo_search_customers
     args: {business_name: "Kaveri Traders"}
   - id: 6
     split: dev
     language: english
     request: "Which customers have the PIN code 571438?"
-    tool: search_customers
+    tool: demo_search_customers
     args: {pin_code: "571438"}
   - id: 7
     split: dev
     language: hinglish
     request: "Order 315 ka status kya hai?"
-    tool: get_orders_by_id
+    tool: demo_get_orders_by_id
     args: {id: 315}
   - id: 8
     split: dev
     language: kanglish
     request: "Order 77 status enu?"
-    tool: get_orders_by_id
+    tool: demo_get_orders_by_id
     args: {id: 77}
   - id: 9
     split: dev
     language: english
     request: "List all cancelled orders."
-    tool: search_orders
+    tool: demo_search_orders
     args: {status: "cancelled"}
   - id: 10
     split: dev
     language: hinglish
     request: "Kaunse orders abhi pending hain?"
-    tool: search_orders
+    tool: demo_search_orders
     args: {status: "pending"}
   - id: 11
     split: dev
     language: english
     request: "Show the orders placed by customer 18."
-    tool: search_orders
+    tool: demo_search_orders
     args: {customer_id: 18}
   - id: 12
     split: dev
     language: english
     request: "Orders placed between 1 and 15 November 2026"
-    tool: search_orders
+    tool: demo_search_orders
     args: {order_date_from: "2026-11-01", order_date_to: "2026-11-15"}
   - id: 13
     split: dev
     language: kanglish
     request: "Customer 63 avara orders thorisi"
-    tool: search_orders
+    tool: demo_search_orders
     args: {customer_id: 63}
   - id: 14
     split: dev
     language: english
     request: "What items are in order 120?"
-    tool: search_order_items
+    tool: demo_search_order_items
     args: {order_id: 120}
   - id: 15
     split: dev
     language: hinglish
     request: "Order 88 mein kya kya items hai?"
-    tool: search_order_items
+    tool: demo_search_order_items
     args: {order_id: 88}
   - id: 16
     split: dev
     language: english
     request: "Which orders included product 5?"
-    tool: search_order_items
+    tool: demo_search_order_items
     args: {product_id: 5}
   - id: 17
     split: dev
     language: english
     request: "Show me invoice 230."
-    tool: get_invoices_by_id
+    tool: demo_get_invoices_by_id
     args: {id: 230}
   - id: 18
     split: dev
     language: english
     request: "Which invoices are still unpaid?"
-    tool: search_invoices
+    tool: demo_search_invoices
     args: {status: "unpaid"}
   - id: 19
     split: dev
     language: hinglish
     request: "Order 402 ka invoice dikhao"
-    tool: search_invoices
+    tool: demo_search_invoices
     args: {order_id: 402}
   - id: 20
     split: dev
     language: kanglish
     request: "Paid aagiro invoices yaavvu?"
-    tool: search_invoices
+    tool: demo_search_invoices
     args: {status: "paid"}
   - id: 21
     split: dev
     language: english
     request: "Find invoice number INV-2026-00045."
-    tool: search_invoices
+    tool: demo_search_invoices
     args: {invoice_number: "INV-2026-00045"}
   - id: 22
     split: dev
     language: english
     request: "Invoices due on or before 31 December 2026"
-    tool: search_invoices
+    tool: demo_search_invoices
     args: {due_date_to: "2026-12-31"}
   - id: 23
     split: dev
     language: english
     request: "Show product 12."
-    tool: get_products_by_id
+    tool: demo_get_products_by_id
     args: {id: 12}
   - id: 24
     split: dev
     language: english
     request: "Do we sell toor dal?"
-    tool: search_products
+    tool: demo_search_products
     args: {name: "toor dal"}
   - id: 25
     split: dev
     language: hinglish
     request: "Saare spices products ki list do"
-    tool: search_products
+    tool: demo_search_products
     args: {category: "spices"}
   - id: 26
     split: dev
     language: kanglish
     request: "Edible oils category alli enu products ide?"
-    tool: search_products
+    tool: demo_search_products
     args: {category: "edible oils"}
   - id: 27
     split: dev
     language: english
     request: "Look up SKU MYS-042."
-    tool: search_products
+    tool: demo_search_products
     args: {sku: "MYS-042"}
   - id: 28
     split: dev
     language: english
     request: "Show order item 1500."
-    tool: get_order_items_by_id
+    tool: demo_get_order_items_by_id
     args: {id: 1500}
   - id: 29
     split: dev
     language: english
     request: "Mark order 120 as shipped."
-    tool: update_orders
+    tool: demo_update_orders
     args: {id: 120, status: "shipped"}
   - id: 30
     split: dev
     language: hinglish
     request: "Order 55 ko cancel kar do"
-    tool: update_orders
+    tool: demo_update_orders
     args: {id: 55, status: "cancelled"}
   - id: 31
     split: dev
     language: kanglish
     request: "Order 210 delivered aagide, update maadi"
-    tool: update_orders
+    tool: demo_update_orders
     args: {id: 210, status: "delivered"}
   - id: 32
     split: dev
     language: english
     request: "Create a new pending order for customer 7 dated 2026-12-14."
-    tool: create_orders
+    tool: demo_create_orders
     args: {customer_id: 7, order_date: "2026-12-14", status: "pending"}
   - id: 33
     split: dev
     language: hinglish
     request: "Customer 31 ke liye naya order banao, date 2026-12-13, status confirmed"
-    tool: create_orders
+    tool: demo_create_orders
     args: {customer_id: 31, order_date: "2026-12-13", status: "confirmed"}
   - id: 34
     split: dev
     language: english
     request: "Change the city of customer 90 to Hassan."
-    tool: update_customers
+    tool: demo_update_customers
     args: {id: 90, city: "Hassan"}
   - id: 35
     split: dev
     language: english
     request: "Add a new customer: Nandi Stores, contact Suresh Gowda, phone +919000000002, email nandi.stores@example.com, PAN ABCPN1234K, Aadhaar 012345678906, 4 Market Road, Mysuru 570001, customer since 2026-12-13."
-    tool: create_customers
+    tool: demo_create_customers
     args: {business_name: "Nandi Stores", city: "Mysuru", pin_code: "570001"}
   - id: 36
     split: held_out
     language: english
     request: "Show details of customer 150."
-    tool: get_customers_by_id
+    tool: demo_get_customers_by_id
     args: {id: 150}
   - id: 37
     split: held_out
     language: hinglish
     request: "Kollegal mein kaun kaun se customers hain?"
-    tool: search_customers
+    tool: demo_search_customers
     args: {city: "Kollegal"}
   - id: 38
     split: held_out
     language: kanglish
     request: "Sri Ganesh Stores yaaru? Hudukki"
-    tool: search_customers
+    tool: demo_search_customers
     args: {business_name: "Sri Ganesh Stores"}
   - id: 39
     split: held_out
     language: english
     request: "Which orders have been delivered?"
-    tool: search_orders
+    tool: demo_search_orders
     args: {status: "delivered"}
   - id: 40
     split: held_out
     language: hinglish
     request: "Customer 44 ke saare orders dikhao"
-    tool: search_orders
+    tool: demo_search_orders
     args: {customer_id: 44}
   - id: 41
     split: held_out
     language: kanglish
     request: "Order 500 alli yaava items ide?"
-    tool: search_order_items
+    tool: demo_search_order_items
     args: {order_id: 500}
   - id: 42
     split: held_out
     language: english
     request: "Open invoice 99."
-    tool: get_invoices_by_id
+    tool: demo_get_invoices_by_id
     args: {id: 99}
   - id: 43
     split: held_out
     language: hinglish
     request: "Kaunse invoices ka payment abhi baaki hai?"
-    tool: search_invoices
+    tool: demo_search_invoices
     args: {status: "unpaid"}
   - id: 44
     split: held_out
     language: kanglish
     request: "Order 333 invoice thorisi"
-    tool: search_invoices
+    tool: demo_search_invoices
     args: {order_id: 333}
   - id: 45
     split: held_out
     language: english
     request: "Find products in the Pulses category."
-    tool: search_products
+    tool: demo_search_products
     args: {category: "pulses"}
   - id: 46
     split: held_out
     language: hinglish
     request: "Product 30 ki details batao"
-    tool: get_products_by_id
+    tool: demo_get_products_by_id
     args: {id: 30}
   - id: 47
     split: held_out
     language: english
     request: "What is the status of order 640?"
-    tool: get_orders_by_id
+    tool: demo_get_orders_by_id
     args: {id: 640}
   - id: 48
     split: held_out
     language: kanglish
     request: "Order 77 na confirmed anta maadi"
-    tool: update_orders
+    tool: demo_update_orders
     args: {id: 77, status: "confirmed"}
   - id: 49
     split: held_out
     language: english
     request: "Update customer 12's contact name to Ravi Kumar."
-    tool: update_customers
+    tool: demo_update_customers
     args: {id: 12, contact_name: "Ravi Kumar"}
   - id: 50
     split: held_out
     language: hinglish
     request: "Customer 9 ka naya order daalo, date 2026-12-20, status pending"
-    tool: create_orders
+    tool: demo_create_orders
     args: {customer_id: 9, order_date: "2026-12-20", status: "pending"}

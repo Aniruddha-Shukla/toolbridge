@@ -1,0 +1,199 @@
+[
+  {
+    "name": "shop_list_shops",
+    "system": "shop",
+    "description": "List shops, optionally only those in one city.",
+    "write": false,
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "city": {
+          "type": "string",
+          "description": "Only shops in this city."
+        },
+        "filters": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "retail",
+                "wholesale"
+              ]
+            }
+          }
+        },
+        "limit": {
+          "type": "integer",
+          "maximum": 50,
+          "default": 20
+        }
+      },
+      "additionalProperties": false
+    },
+    "binding": {
+      "connector": "http",
+      "method": "GET",
+      "path": "/shops",
+      "params": [
+        {
+          "name": "city",
+          "in": "query"
+        },
+        {
+          "name": "filters",
+          "in": "query",
+          "json": true
+        },
+        {
+          "name": "limit",
+          "in": "query"
+        }
+      ],
+      "response_field": "data"
+    }
+  },
+  {
+    "name": "shop_create_shop",
+    "system": "shop",
+    "description": "Create a shop. Needs approval before it runs.",
+    "write": true,
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "retail",
+            "wholesale"
+          ]
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "binding": {
+      "connector": "http",
+      "method": "POST",
+      "path": "/shops",
+      "params": [
+        {
+          "name": "name",
+          "in": "body"
+        },
+        {
+          "name": "kind",
+          "in": "body"
+        }
+      ],
+      "response_field": "data",
+      "current_state_path": null
+    }
+  },
+  {
+    "name": "shop_get_shop",
+    "system": "shop",
+    "description": "Get one shop by its id.",
+    "write": false,
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "shop_id": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "shop_id"
+      ],
+      "additionalProperties": false
+    },
+    "binding": {
+      "connector": "http",
+      "method": "GET",
+      "path": "/shops/{shop_id}",
+      "params": [
+        {
+          "name": "shop_id",
+          "in": "path"
+        }
+      ],
+      "response_field": "data"
+    }
+  },
+  {
+    "name": "shop_update_shop",
+    "system": "shop",
+    "description": "Change some fields of one shop.",
+    "write": true,
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "shop_id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "shop_id"
+      ],
+      "minProperties": 2,
+      "additionalProperties": false
+    },
+    "binding": {
+      "connector": "http",
+      "method": "PATCH",
+      "path": "/shops/{shop_id}",
+      "params": [
+        {
+          "name": "shop_id",
+          "in": "path"
+        },
+        {
+          "name": "name",
+          "in": "body"
+        }
+      ],
+      "response_field": "data",
+      "current_state_path": "/shops/{shop_id}"
+    }
+  },
+  {
+    "name": "shop_delete_shop",
+    "system": "shop",
+    "description": "Delete one shop for good.",
+    "write": true,
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "shop_id": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "shop_id"
+      ],
+      "additionalProperties": false
+    },
+    "binding": {
+      "connector": "http",
+      "method": "DELETE",
+      "path": "/shops/{shop_id}",
+      "params": [
+        {
+          "name": "shop_id",
+          "in": "path"
+        }
+      ],
+      "response_field": "data",
+      "current_state_path": "/shops/{shop_id}"
+    }
+  }
+]

@@ -26,9 +26,11 @@ from gateway.pipeline import Pipeline, ToolCallError
 logger = logging.getLogger(__name__)
 
 INSTRUCTIONS = (
-    "ToolBridge serves tools over a small Mysuru wholesale distributor's database "
-    "(customers, products, orders, order items, invoices). Use search_* tools to find rows, "
-    "then get_*_by_id for one row. create_*/update_* tools never change data directly: they "
+    "ToolBridge serves tools over a small Mysuru wholesale distributor's systems. Tool names "
+    "start with the system: demo_* tools use its database (customers, products, orders, order "
+    "items, invoices); erpnext_* tools, when enabled, use its ERPNext (customers, items, "
+    "sales orders). Use demo_search_* or erpnext_list_* to find records, then the get tool "
+    "for one record. create/update tools never change data directly: they "
     "return a pending approval with a preview, which an admin must approve. "
     "Personal data is masked for most roles and keeps only a hint, e.g. Aadhaar "
     "'XXXX XXXX 8901', phone '+91XXXXXX5678': you cannot search by these values. "
@@ -84,7 +86,7 @@ def build_mcp_server(pipeline: Pipeline) -> Server:
 
     return Server(
         "toolbridge",
-        version="0.5.0",
+        version="0.7.0",
         instructions=INSTRUCTIONS,
         on_list_tools=list_tools,
         on_call_tool=call_tool,

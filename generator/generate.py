@@ -1,14 +1,18 @@
-"""Command line entry point: reads the demo database and writes tools/registry.json.
+"""Command line entry point: reads every customer system and writes tools/registry.json.
 
 Run by a developer after a schema change:
     uv run python -m generator.generate            # write tools/registry.json
     uv run python -m generator.generate --check    # exit 1 if the file is out of date
 
-Steps: load generator/config.yaml -> read the schema (generator.sql_introspect) ->
-build tools (generator.tool_builder) -> apply reviewed description overrides
-(generator/description_overrides.yaml, Phase 6) -> validate against
-generator/registry_schema.json -> write. Output is byte-identical for the same schema,
-so git diffs show real changes only.
+Steps:
+  1. the demo database: load generator/config.yaml -> read the schema
+     (generator.sql_introspect) -> build demo_* tools (generator.tool_builder);
+  2. each REST API in generator/openapi_systems.yaml (Phase 7): read its OpenAPI spec ->
+     build its tools (generator.openapi_parser), e.g. erpnext_*;
+  3. apply reviewed description overrides (generator/description_overrides.yaml, Phase 6)
+     -> validate against generator/registry_schema.json -> write.
+Output is byte-identical for the same schema and specs, so git diffs show real changes
+only. Reading a spec needs no running system; only step 1 needs the database.
 """
 
 import argparse
@@ -19,19 +23,46 @@ from pathlib import Path
 import yaml
 from jsonschema import Draft202012Validator
 
+from generator import openapi_parser, tool_builder
 from generator.sql_introspect import engine_from_env, read_tables
-from generator.tool_builder import build_registry
 
 GENERATOR_DIR = Path(__file__).parent
+REPO_ROOT = GENERATOR_DIR.parent
 CONFIG_FILE = GENERATOR_DIR / "config.yaml"
+OPENAPI_SYSTEMS_FILE = GENERATOR_DIR / "openapi_systems.yaml"
 OVERRIDES_FILE = GENERATOR_DIR / "description_overrides.yaml"
 REGISTRY_SCHEMA_FILE = GENERATOR_DIR / "registry_schema.json"
-REGISTRY_FILE = GENERATOR_DIR.parent / "tools" / "registry.json"
+REGISTRY_FILE = REPO_ROOT / "tools" / "registry.json"
 
 
 def load_config(path: Path = CONFIG_FILE) -> dict:
     with path.open(encoding="utf-8") as file:
         return yaml.safe_load(file)
+
+
+def load_openapi_systems(path: Path = OPENAPI_SYSTEMS_FILE) -> list[dict]:
+    """One config dict per REST API system, with its name under `system`, sorted by name."""
+    raw = load_config(path) or {}
+    return [{"system": name, **raw[name]} for name in sorted(raw)]
+
+
+def load_spec(config: dict) -> dict:
+    return load_config(REPO_ROOT / config["spec"])
+
+
+def build_registry(
+    postgres_tables: list, config: dict, openapi_systems: list[dict], specs: dict[str, dict]
+) -> dict:
+    """The whole registry: the demo database's tools first, then each API's, by system."""
+    systems = {config["system"]: tool_builder.system_entry(config)}
+    tools = tool_builder.build_tools(postgres_tables, config)
+    for api in openapi_systems:
+        if api["system"] in systems:
+            raise ValueError(f"Two systems are called {api['system']}")
+        spec = specs[api["system"]]
+        systems[api["system"]] = openapi_parser.system_entry(spec, api)
+        tools += openapi_parser.build_tools(spec, api)
+    return {"registry_version": tool_builder.REGISTRY_VERSION, "systems": systems, "tools": tools}
 
 
 def load_overrides(path: Path = OVERRIDES_FILE) -> dict[str, str]:
@@ -68,13 +99,15 @@ def registry_to_text(registry: dict) -> str:
     return json.dumps(registry, indent=2, ensure_ascii=False) + "\n"
 
 
-def generate(config: dict, overrides: dict[str, str]) -> str:
-    """Read the database named in the config and return the registry as JSON text."""
+def generate(config: dict, overrides: dict[str, str], openapi_systems: list[dict]) -> str:
+    """Read the database and the API specs and return the registry as JSON text."""
     engine = engine_from_env(config["database"])
     try:
-        registry = build_registry(read_tables(engine), config)
+        tables = read_tables(engine)
     finally:
         engine.dispose()
+    specs = {api["system"]: load_spec(api) for api in openapi_systems}
+    registry = build_registry(tables, config, openapi_systems, specs)
     apply_overrides(registry, overrides)
     validate_registry(registry)
     return registry_to_text(registry)
@@ -88,7 +121,7 @@ def main() -> int:
     )
     args = parser.parse_args()
 
-    text = generate(load_config(), load_overrides())
+    text = generate(load_config(), load_overrides(), load_openapi_systems())
     if args.check:
         current = args.out.read_text(encoding="utf-8") if args.out.exists() else ""
         if current != text:

@@ -10,15 +10,15 @@ import json
 
 from generator.sql_introspect import ColumnInfo, TableInfo
 
-REGISTRY_VERSION = 1
+REGISTRY_VERSION = 2
 
 
 class ConfigError(ValueError):
     """generator/config.yaml names a table or column that does not exist."""
 
 
-def build_registry(tables: list[TableInfo], config: dict) -> dict:
-    """Build the whole registry: source info plus every table's tools, in a stable order."""
+def build_tools(tables: list[TableInfo], config: dict) -> list[dict]:
+    """Every table's tools, in a stable order. Names start with the system, e.g. demo_."""
     check_config(tables, config)
     tools = []
     for table in tables:  # already sorted by name
@@ -27,11 +27,12 @@ def build_registry(tables: list[TableInfo], config: dict) -> dict:
         if table.name in config["write_tables"]:
             tools.append(create_tool(table, config))
             tools.append(update_tool(table, config))
-    return {
-        "registry_version": REGISTRY_VERSION,
-        "source": {"system": config["system"], "kind": "postgres", "database": config["database"]},
-        "tools": tools,
-    }
+    return tools
+
+
+def system_entry(config: dict) -> dict:
+    """What the registry's `systems` map says about this database."""
+    return {"kind": "postgres", "database": config["database"]}
 
 
 def check_config(tables: list[TableInfo], config: dict) -> None:
@@ -93,15 +94,17 @@ def search_filters(table: TableInfo, config: dict) -> list[dict]:
 
 def get_by_id_tool(table: TableInfo, config: dict) -> dict:
     words = table_words(table, config)
-    name = f"get_{table.name}_by_id"
+    name = tool_name(config, f"get_{table.name}_by_id")
+    search_name = tool_name(config, f"search_{table.name}")
     description = (
         f"Get one {words['noun']} by its id. Returns every column: {column_list(table)}. "
         f"Use this when you already know the {words['noun']}'s id, for example from a "
-        f"search_{table.name} result; if you don't know the id, use search_{table.name}. "
+        f"{search_name} result; if you don't know the id, use {search_name}. "
         f"Example call: {example_call(name, {table.primary_key: 42})}"
     )
     return {
         "name": name,
+        "system": config["system"],
         "description": description,
         "write": False,
         "input_schema": {
@@ -122,7 +125,7 @@ def get_by_id_tool(table: TableInfo, config: dict) -> dict:
 
 def search_tool(table: TableInfo, config: dict) -> dict:
     words = table_words(table, config)
-    name = f"search_{table.name}"
+    name = tool_name(config, f"search_{table.name}")
     filters = search_filters(table, config)
     default_limit = config["default_search_limit"]
     max_limit = config["max_search_limit"]
@@ -161,6 +164,7 @@ def search_tool(table: TableInfo, config: dict) -> dict:
     tool_binding["max_limit"] = max_limit
     return {
         "name": name,
+        "system": config["system"],
         "description": description,
         "write": False,
         "input_schema": {
@@ -174,7 +178,7 @@ def search_tool(table: TableInfo, config: dict) -> dict:
 
 def create_tool(table: TableInfo, config: dict) -> dict:
     words = table_words(table, config)
-    name = f"create_{table.name}"
+    name = tool_name(config, f"create_{table.name}")
     columns = writable_columns(table)
     required = [c.name for c in columns if not c.nullable and not c.has_default]
     description = (
@@ -186,6 +190,7 @@ def create_tool(table: TableInfo, config: dict) -> dict:
         description += f" Example call: {example_call(name, words['example_create'])}"
     return {
         "name": name,
+        "system": config["system"],
         "description": description,
         "write": True,
         "input_schema": {
@@ -200,7 +205,7 @@ def create_tool(table: TableInfo, config: dict) -> dict:
 
 def update_tool(table: TableInfo, config: dict) -> dict:
     words = table_words(table, config)
-    name = f"update_{table.name}"
+    name = tool_name(config, f"update_{table.name}")
     columns = writable_columns(table)
     properties = {
         table.primary_key: {
@@ -220,6 +225,7 @@ def update_tool(table: TableInfo, config: dict) -> dict:
         description += f" Example call: {example_call(name, words['example_update'])}"
     return {
         "name": name,
+        "system": config["system"],
         "description": description,
         "write": True,
         "input_schema": {
@@ -237,6 +243,11 @@ def update_tool(table: TableInfo, config: dict) -> dict:
 # ---------------------------------------------------------------------------
 # Small helpers
 # ---------------------------------------------------------------------------
+
+
+def tool_name(config: dict, action: str) -> str:
+    """Tool names start with the system name, so tools from two systems never clash."""
+    return f"{config['system']}_{action}"
 
 
 def binding(table: TableInfo, operation: str, columns: list[str]) -> dict:

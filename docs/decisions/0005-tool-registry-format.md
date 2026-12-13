@@ -1,7 +1,7 @@
 # 0005: Tool registry format, and committing the generated file
 
 - **Date:** 2026-12-13
-- **Status:** accepted
+- **Status:** accepted; the format (version 1) is superseded by 0014 (version 2: several systems). Committing the generated file still holds.
 - **Phase:** 2
 
 ## Context

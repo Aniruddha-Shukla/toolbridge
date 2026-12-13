@@ -15,7 +15,7 @@ from generator.describe_tools import (
 )
 from generator.generate import apply_overrides, load_overrides
 
-NEW_TEXT = "Find orders by status, customer or date. Use get_orders_by_id for one known id."
+NEW_TEXT = "Find orders by status, customer or date. Use demo_get_orders_by_id for one known id."
 
 
 @pytest.fixture(scope="module")
@@ -30,18 +30,18 @@ def results(fake_client, tools):
     answers = {}
     for task in tasks:
         if task["split"] == "held_out":
-            answers[task["request"]] = ("get_products_by_id", {"id": 1})
+            answers[task["request"]] = ("demo_get_products_by_id", {"id": 1})
         else:
             answers[task["request"]] = (task["tool"], dict(task["args"]))
-    first_dev_orders = next(t for t in tasks if t["tool"] == "search_orders")
-    answers[first_dev_orders["request"]] = ("get_orders_by_id", {"id": 1})
+    first_dev_orders = next(t for t in tasks if t["tool"] == "demo_search_orders")
+    answers[first_dev_orders["request"]] = ("demo_get_orders_by_id", {"id": 1})
     return evaluate(Gemini(fake_client(answers), "m", 50), tasks, tools, repeats=1)
 
 
 def test_only_dev_failures_are_used(results):
     failures = dev_failures(results)
     assert [failure["split"] for failure in failures] == ["dev"]
-    assert set(failures_by_tool(failures)) == {"search_orders", "get_orders_by_id"}
+    assert set(failures_by_tool(failures)) == {"demo_search_orders", "demo_get_orders_by_id"}
 
 
 def test_held_out_requests_never_appear_in_a_prompt(results, tools, fake_client):
@@ -59,10 +59,12 @@ def test_proposals_that_are_too_short_are_skipped(results, tools, fake_client):
 
 def test_overrides_are_merged_and_load_back(tmp_path, tools):
     path = tmp_path / "description_overrides.yaml"
-    write_overrides({"search_orders": NEW_TEXT}, path)
-    write_overrides({"get_orders_by_id": "Get one order by its id: status, date, customer."}, path)
+    write_overrides({"demo_search_orders": NEW_TEXT}, path)
+    write_overrides(
+        {"demo_get_orders_by_id": "Get one order by its id: status, date, customer."}, path
+    )
     overrides = load_overrides(path)
-    assert set(overrides) == {"search_orders", "get_orders_by_id"}
+    assert set(overrides) == {"demo_search_orders", "demo_get_orders_by_id"}
     registry = {"tools": json.loads(json.dumps(tools))}
     apply_overrides(registry, overrides)  # valid for the real registry
     assert path.read_text().startswith("# Tool descriptions that replace")

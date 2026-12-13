@@ -97,14 +97,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        gateway.check_databases()
+        gateway.check_systems()
         # A mounted Starlette app's own lifespan does not run, so start the MCP
         # session manager here.
         async with mcp_server.session_manager.run():
             yield
         gateway.close()
 
-    app = FastAPI(title="ToolBridge", version="0.5.0", lifespan=lifespan)
+    app = FastAPI(title="ToolBridge", version="0.7.0", lifespan=lifespan)
 
     @app.get("/healthz")
     def healthz() -> dict:

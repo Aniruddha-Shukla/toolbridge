@@ -1,0 +1,52 @@
+# A small made-up REST API, used only by tests/generator/test_openapi_parser.py.
+# It exercises every rule of generator/openapi_parser.py: path-level parameters, $refs,
+# a JSON-encoded query parameter, request bodies, and every HTTP method.
+openapi: 3.1.0
+info: {title: Test shop API, version: "1.2.3"}
+paths:
+  /shops:
+    get:
+      operationId: list_shops
+      description: List shops, optionally only those in one city.
+      parameters:
+        - {name: city, in: query, description: Only shops in this city., schema: {type: string}}
+        - name: filters
+          in: query
+          content:
+            application/json:
+              schema: {type: object, properties: {kind: {$ref: "#/components/schemas/Kind"}}}
+        - $ref: "#/components/parameters/limit"
+    post:
+      operationId: create_shop
+      description: Create a shop. Needs approval before it runs.
+      requestBody:
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/NewShop"}
+  /shops/{shop_id}:
+    parameters:
+      - {name: shop_id, in: path, required: true, schema: {type: integer, minimum: 1}}
+    get:
+      operationId: get_shop
+      description: Get one shop by its id.
+    patch:
+      operationId: update_shop
+      description: Change some fields of one shop.
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, properties: {name: {type: string}}}
+    delete:
+      operationId: delete_shop
+      description: Delete one shop for good.
+components:
+  parameters:
+    limit: {name: limit, in: query, schema: {type: integer, maximum: 50, default: 20}}
+  schemas:
+    Kind: {enum: [retail, wholesale]}
+    NewShop:
+      type: object
+      required: [name]
+      properties:
+        name: {type: string}
+        kind: {$ref: "#/components/schemas/Kind"}

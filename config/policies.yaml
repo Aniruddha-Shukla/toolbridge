@@ -4,8 +4,9 @@
 # (read or write) AND tool name. Anything else is refused: an unknown role, an unknown
 # tool, or a tool no rule mentions. If this file is malformed, the gateway will not start.
 #
-# `tools` are exact names or shell-style patterns ("*" = any, "search_*" = names starting
-# with search_). Write tools never run directly: an allowed write only creates a pending
+# `tools` are exact names or shell-style patterns ("*" = any, "erpnext_*" = names starting
+# with erpnext_). Tool names start with their system: demo_ (the Postgres demo database)
+# or erpnext_ (ERPNext, Phase 7). Write tools never run directly: an allowed write only creates a pending
 # approval, which a user with an approver role must approve (ADR 0009).
 
 # Roles that may approve or reject pending writes. Nobody may approve their own request.
@@ -23,13 +24,19 @@ rules:
     tools: ["*"]
 
   # sales: reads everything, and may *request* new customers, new orders and order
-  # changes. Editing an existing customer's details (PAN, Aadhaar, ...) is admin-only.
+  # changes, in both systems. Editing an existing customer's details (PAN, Aadhaar, ...)
+  # is admin-only, in both systems.
   - role: sales
     access: read
     tools: ["*"]
   - role: sales
     access: write
-    tools: [create_customers, create_orders, update_orders]
+    tools:
+      - demo_create_customers
+      - demo_create_orders
+      - demo_update_orders
+      - erpnext_create_customer
+      - erpnext_create_sales_order
 
   # admin: reads everything, may request any write, and approves other people's writes.
   - role: admin

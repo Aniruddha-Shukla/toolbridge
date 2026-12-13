@@ -70,7 +70,7 @@ def gateway_db_ready(test_settings):
 def gateway(seed_counts, gateway_db_ready, test_settings):
     """The real gateway parts (registry, policy, connectors, audit, approvals, pipeline)."""
     built = build_gateway(test_settings)
-    built.check_databases()
+    built.check_systems()
     yield built
     built.close()
 

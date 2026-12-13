@@ -4,7 +4,7 @@ import pytest
 from jsonschema import Draft202012Validator
 
 from generator.sql_introspect import ColumnInfo, TableInfo
-from generator.tool_builder import ConfigError, build_registry, search_filters
+from generator.tool_builder import ConfigError, build_tools, search_filters
 
 
 def column(name, json_type="string", json_format=None, nullable=False, enum=None, identity=False):
@@ -47,19 +47,24 @@ CONFIG = {
 
 
 def tools_by_name(tables=(SHOPS,), config=CONFIG):
-    return {tool["name"]: tool for tool in build_registry(list(tables), config)["tools"]}
+    return {tool["name"]: tool for tool in build_tools(list(tables), config)}
 
 
 def test_every_table_gets_get_by_id_and_search():
     read_only = {**CONFIG, "write_tables": []}
-    assert set(tools_by_name(config=read_only)) == {"get_shops_by_id", "search_shops"}
+    assert set(tools_by_name(config=read_only)) == {"test_get_shops_by_id", "test_search_shops"}
 
 
 def test_write_tables_also_get_create_and_update_marked_write():
     tools = tools_by_name()
-    assert set(tools) == {"get_shops_by_id", "search_shops", "create_shops", "update_shops"}
-    assert tools["create_shops"]["write"] and tools["update_shops"]["write"]
-    assert not tools["get_shops_by_id"]["write"] and not tools["search_shops"]["write"]
+    assert set(tools) == {
+        "test_get_shops_by_id",
+        "test_search_shops",
+        "test_create_shops",
+        "test_update_shops",
+    }
+    assert tools["test_create_shops"]["write"] and tools["test_update_shops"]["write"]
+    assert not tools["test_get_shops_by_id"]["write"] and not tools["test_search_shops"]["write"]
 
 
 def test_search_filter_rules():
@@ -82,7 +87,7 @@ def test_primary_key_pii_and_unindexed_numbers_are_never_filters():
 
 
 def test_search_limit_is_capped():
-    limit = tools_by_name()["search_shops"]["input_schema"]["properties"]["limit"]
+    limit = tools_by_name()["test_search_shops"]["input_schema"]["properties"]["limit"]
     assert limit["maximum"] == 50 and limit["minimum"] == 1
 
 
@@ -93,14 +98,14 @@ def test_every_input_schema_is_valid_and_closed():
 
 
 def test_create_requires_non_nullable_columns_and_skips_identity():
-    schema = tools_by_name()["create_shops"]["input_schema"]
+    schema = tools_by_name()["test_create_shops"]["input_schema"]
     assert "id" not in schema["properties"]
     assert "notes" not in schema["required"]
     assert {"name", "phone", "kind", "region_id"} <= set(schema["required"])
 
 
 def test_update_needs_id_and_at_least_one_field():
-    validator = Draft202012Validator(tools_by_name()["update_shops"]["input_schema"])
+    validator = Draft202012Validator(tools_by_name()["test_update_shops"]["input_schema"])
     assert not validator.is_valid({"id": 3})
     assert not validator.is_valid({"name": "New name"})
     assert validator.is_valid({"id": 3, "name": "New name"})
@@ -108,31 +113,34 @@ def test_update_needs_id_and_at_least_one_field():
 
 
 def test_enum_values_reach_the_input_schema():
-    kind = tools_by_name()["search_shops"]["input_schema"]["properties"]["kind"]
+    kind = tools_by_name()["test_search_shops"]["input_schema"]["properties"]["kind"]
     assert kind["enum"] == ["retail", "wholesale"]
 
 
 def test_descriptions_say_when_to_use_and_writes_mention_approval():
     tools = tools_by_name()
-    assert "if you don't know the id, use search_shops" in tools["get_shops_by_id"]["description"]
-    assert "Example call: get_shops_by_id" in tools["get_shops_by_id"]["description"]
-    for name in ("create_shops", "update_shops"):
+    assert (
+        "if you don't know the id, use test_search_shops"
+        in tools["test_get_shops_by_id"]["description"]
+    )
+    assert "Example call: test_get_shops_by_id" in tools["test_get_shops_by_id"]["description"]
+    for name in ("test_create_shops", "test_update_shops"):
         assert "approve" in tools[name]["description"]
 
 
 def test_misspelled_pii_column_is_an_error():
     config = {**CONFIG, "pii_columns": {"shops": ["phon"]}}
     with pytest.raises(ConfigError, match="phon"):
-        build_registry([SHOPS], config)
+        build_tools([SHOPS], config)
 
 
 def test_unknown_write_table_is_an_error():
     with pytest.raises(ConfigError, match="nope"):
-        build_registry([SHOPS], {**CONFIG, "write_tables": ["nope"]})
+        build_tools([SHOPS], {**CONFIG, "write_tables": ["nope"]})
 
 
 def test_tables_without_config_get_plain_descriptions():
     other = TableInfo("misc", "id", (column("id", "integer", identity=True),), frozenset({"id"}))
     bare_config = {**CONFIG, "write_tables": [], "pii_columns": {}, "tables": {}}
     tools = tools_by_name(tables=(other,), config=bare_config)
-    assert "rows of misc" in tools["search_misc"]["description"]
+    assert "rows of misc" in tools["test_search_misc"]["description"]

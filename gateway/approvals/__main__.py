@@ -38,7 +38,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     gateway = build_gateway()
-    gateway.check_databases()  # loads the table definitions the approved write needs
+    gateway.check_systems()  # reaches every system and loads what approved writes need
     caller = gateway.authenticator.authenticate(
         f"Bearer {os.environ.get('TOOLBRIDGE_API_KEY', '')}"
     )

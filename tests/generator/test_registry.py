@@ -13,6 +13,7 @@ from generator.generate import (
     apply_overrides,
     generate,
     load_config,
+    load_openapi_systems,
     load_overrides,
     validate_registry,
 )
@@ -22,7 +23,7 @@ DEMO_TABLES = ["customers", "invoices", "order_items", "orders", "products"]
 
 @pytest.fixture(scope="module")
 def generated_text(seed_counts) -> str:
-    return generate(load_config(), load_overrides())
+    return generate(load_config(), load_overrides(), load_openapi_systems())
 
 
 @pytest.fixture(scope="module")
@@ -45,18 +46,25 @@ def test_committed_registry_is_up_to_date(generated_text):
 
 
 def test_generating_twice_gives_identical_text(generated_text):
-    assert generate(load_config(), load_overrides()) == generated_text
+    assert generate(load_config(), load_overrides(), load_openapi_systems()) == generated_text
 
 
 @pytest.mark.parametrize("table", DEMO_TABLES)
 def test_every_table_got_read_tools(tools, table):
-    assert not tools[f"get_{table}_by_id"]["write"]
-    assert not tools[f"search_{table}"]["write"]
+    assert not tools[f"demo_get_{table}_by_id"]["write"]
+    assert not tools[f"demo_search_{table}"]["write"]
 
 
 def test_only_customers_and_orders_have_write_tools(tools):
-    write_tools = sorted(name for name, tool in tools.items() if tool["write"])
-    assert write_tools == ["create_customers", "create_orders", "update_customers", "update_orders"]
+    write_tools = sorted(
+        name for name, tool in tools.items() if tool["write"] and tool["system"] == "demo"
+    )
+    assert write_tools == [
+        "demo_create_customers",
+        "demo_create_orders",
+        "demo_update_customers",
+        "demo_update_orders",
+    ]
 
 
 def test_input_schemas_are_valid_closed_and_limits_capped(tools):
@@ -70,8 +78,8 @@ def test_input_schemas_are_valid_closed_and_limits_capped(tools):
 
 def test_pii_columns_are_never_search_filters(tools):
     pii = set(load_config()["pii_columns"]["customers"])
-    search_params = set(tools["search_customers"]["input_schema"]["properties"])
-    filtered_columns = {f["column"] for f in tools["search_customers"]["binding"]["filters"]}
+    search_params = set(tools["demo_search_customers"]["input_schema"]["properties"])
+    filtered_columns = {f["column"] for f in tools["demo_search_customers"]["binding"]["filters"]}
     assert not pii & search_params
     assert not pii & filtered_columns
 
@@ -82,17 +90,17 @@ def test_descriptions_have_an_example_call(tools):
 
 
 def test_status_filters_list_allowed_values(tools):
-    status = tools["search_orders"]["input_schema"]["properties"]["status"]
+    status = tools["demo_search_orders"]["input_schema"]["properties"]["status"]
     assert status["enum"] == ["pending", "confirmed", "shipped", "delivered", "cancelled"]
 
 
 def test_overrides_change_only_descriptions(registry):
     changed = json.loads(json.dumps(registry))
-    apply_overrides(changed, {"search_orders": "  Find orders by customer, date or status.  "})
+    apply_overrides(changed, {"demo_search_orders": "  Find orders by customer, date or status.  "})
     before = {tool["name"]: tool for tool in registry["tools"]}
     after = {tool["name"]: tool for tool in changed["tools"]}
-    assert after["search_orders"]["description"] == "Find orders by customer, date or status."
-    after["search_orders"]["description"] = before["search_orders"]["description"]
+    assert after["demo_search_orders"]["description"] == "Find orders by customer, date or status."
+    after["demo_search_orders"]["description"] = before["demo_search_orders"]["description"]
     assert after == before  # names, schemas, bindings and other tools untouched
 
 
@@ -103,7 +111,7 @@ def test_override_for_an_unknown_tool_is_an_error(registry):
 
 @pytest.mark.parametrize(
     "content",
-    ["[]", "tools: [a, b]", "tools: {}\nextra: 1", "tools:\n  search_orders: ''"],
+    ["[]", "tools: [a, b]", "tools: {}\nextra: 1", "tools:\n  demo_search_orders: ''"],
 )
 def test_malformed_overrides_file_is_an_error(tmp_path, content):
     path = tmp_path / "overrides.yaml"

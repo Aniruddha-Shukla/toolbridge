@@ -411,3 +411,81 @@ Append one entry per session: date, what changed, how it was verified, open issu
   more meaningful.
 - Lessons that hold for every tool ("do not use get_* to change data") could move into
   `generator/tool_builder.py` so they do not depend on overrides.
+
+## 2026-12-13: Phase 7, a second customer system (ERPNext)
+
+Branch `phase-7`. The user chose real ERPNext (not a fake REST service) and the `demo_`
+underscore prefix for tool names.
+
+**What changed**
+- Registry format 2 (ADR 0014): a `systems` map, and each tool has a `system` and a
+  `<system>_` name. The 14 Postgres tools are now `demo_*`; `config/policies.yaml`,
+  `generator/description_overrides.yaml` and `evals/tasks.yaml` were renamed to match.
+- `generator/openapi_parser.py` turns an OpenAPI 3.1 spec into tools (GET = read, other
+  methods = write). `connectors/erpnext/openapi.yaml` is a hand-written spec for 9 ERPNext
+  operations (ADR 0013), with `generator/openapi_systems.yaml` naming the response field.
+- `connectors/http.py` runs those tools with the gateway's own API key;
+  `connectors/base.py` is the interface it shares with the Postgres connector.
+- Gateway: `TOOLBRIDGE_SYSTEMS` (default `demo`) picks the systems; `gateway/wiring.py`
+  builds a reader and a writer connector per system. In `gateway/pipeline.py` and
+  `gateway/approvals/__init__.py` the only change is choosing the connector by the tool's
+  system (`readers[tool.system]`). The policy, approval, masking and audit steps are
+  untouched. BUILD_PLAN check 3 asked for "no pipeline code changes"; that one-line lookup
+  was unavoidable once two systems exist, and is recorded here and in ADR 0014.
+- `gateway/audit.py`: ERPNext's PII argument names (`mobile_no`, `email_id`, `tax_id`) are
+  redacted in the audit log like the demo's.
+- `docker-compose.yml`: ERPNext v16.63.0 under the optional `erpnext` profile, based on
+  frappe_docker's `pwd.yml`, without the scheduler and second worker. Only nginx is
+  published, on 127.0.0.1:8080. `ERPNEXT_DB_ROOT_PASSWORD` and `ERPNEXT_ADMIN_PASSWORD`
+  are required, because a fallback password would be weak. docker compose checks them even
+  with the profile off, so I generated random values into the local `.env`, never printed.
+- `connectors/erpnext/setup.py` (ADR 0015): turns ERPNext telemetry off, runs the setup
+  wizard (fake company "Chamundi Wholesale Traders", India/INR), and creates the roles
+  ToolBridge Reader / Writer and users `toolbridge-{reader,writer}@example.com`. It writes
+  their keys into `.env` without printing them. It also loads `demo_db/erpnext_seed.py`:
+  7 item groups, 20 items, 25 customers, 20 sales orders (12 submitted).
+- MCP server instructions mention both prefixes; version 0.7.0. The eval runner keeps to
+  `demo_*` tools so its scores stay comparable with Phase 6.
+- No new Python dependencies: httpx was already installed. Docker images:
+  frappe/erpnext:v16.63.0 (7.4 GB unpacked), mariadb:11.8, redis:6.2-alpine.
+
+**How it was verified**
+- Field names in the spec were checked against the running ERPNext's DocType metadata
+  (`frappe.desk.form.load.getdoctype`). This caught that v16 Sales Order statuses include
+  "To Pay" and not "Closed". Customer and Sales Order sort by `creation DESC`, so "newest
+  first" in the descriptions is correct.
+- Reviewing the parser's snapshot caught a bug: a POST got `current_state_path` set to its
+  list path, so a create preview would have run a list GET. Fixed: only PUT, PATCH and
+  DELETE preview the current record.
+- `tests/generator/test_openapi_parser.py` (20): snapshot of a fixture spec, deterministic
+  output, read/write by method, `$ref` inlining, refusals of unsupported specs, ERPNext
+  spec gives 9 valid tools, no PII filters.
+- `tests/connectors/test_http.py` (15, fake transport): JSON query encoding, path values
+  percent-encoded (`../` cannot escape; a mutation removing `safe=""` fails a test),
+  tracebacks never in error text, previews send no writes. No passthrough: every outgoing
+  request carries only the service header; caller keys never appear; `HTTP_PROXY` ignored.
+- `tests/gateway/test_erpnext_end_to_end.py` (9, real ERPNext, skipped when it is not
+  running): one gateway lists `demo_*` and `erpnext_*`; viewers see no write tools; service
+  accounts are the gateway's own. Mobile and email are masked for viewers, raw for admins.
+  Filtering by `mobile_no` is refused. Default-deny works for sales on `update_customer`
+  and for an unknown role, with audit rows. Sales `create_customer` stays pending (nothing
+  in ERPNext), sales cannot approve, and an admin's approval runs it as the writer (`owner =
+  toolbridge-writer@example.com`). Audit rows hold no raw PII. An admin cannot approve their
+  own update; a missing customer is refused before approval.
+- Directly: the reader API user's create attempt gets 403 from ERPNext.
+- MCP smoke test (uvicorn with `TOOLBRIDGE_SYSTEMS=demo,erpnext`, a throwaway viewer key):
+  the viewer sees 16 tools (6 ERPNext, no writes). `erpnext_list_customers` returns masked
+  mobile and email. `erpnext_create_customer` is refused by policy. Masking took 34 ms for
+  the first call, 0.3 ms after.
+- `uv run pytest`: 541 passed (43.9 s, ERPNext running). `uv run ruff check .` and
+  `ruff format --check .` are clean. `generator.generate --check` is up to date.
+  ERPNext stack memory: about 600 MB.
+
+**Open issues**
+- The Phase 6 eval numbers were measured before the `demo_` rename. A re-run (about 50 free
+  Gemini calls) would confirm the prefix changes nothing. No eval covers the ERPNext tools'
+  filter syntax yet.
+- Not checked from the Claude Code app itself; the MCP smoke test used the same SDK client
+  the integration tests use.
+- Upgrading the ERPNext image means re-checking the spec against the DocType metadata.
+- Sales orders are created as Draft; submitting them is not a tool.
