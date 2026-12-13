@@ -19,6 +19,7 @@ from contextlib import asynccontextmanager
 import anyio
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
+from mcp.server.transport_security import TransportSecuritySettings
 from starlette.requests import Request
 
 from gateway.admin import ADMIN_DIR, build_admin_router
@@ -27,6 +28,21 @@ from gateway.auth import Authenticator
 from gateway.mcp_server import build_mcp_server
 from gateway.settings import Settings
 from gateway.wiring import build_gateway
+
+
+def host_check(public_host: str | None) -> TransportSecuritySettings:
+    """The MCP SDK's DNS-rebinding protection: /mcp answers only requests whose Host (and
+    Origin, when a browser sends one) is localhost or our own public hostname. The SDK
+    enables this itself only for localhost, so a deployed gateway must name its host."""
+    hosts = ["127.0.0.1:*", "localhost:*", "[::1]:*"]
+    origins = ["http://127.0.0.1:*", "http://localhost:*", "http://[::1]:*"]
+    if public_host:
+        hosts.append(public_host)
+        origins.append(f"https://{public_host}")
+    return TransportSecuritySettings(
+        enable_dns_rebinding_protection=True, allowed_hosts=hosts, allowed_origins=origins
+    )
+
 
 ADMIN_CSP = (
     "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; "
@@ -102,7 +118,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     mcp_server = build_mcp_server(gateway.pipeline)
     # Stateless: every request stands alone, so more gateway copies can run behind a
     # load balancer later. JSON responses: our tools answer in one message, no streaming.
-    mcp_app = mcp_server.streamable_http_app(stateless_http=True, json_response=True)
+    mcp_app = mcp_server.streamable_http_app(
+        stateless_http=True,
+        json_response=True,
+        transport_security=host_check(gateway.settings.public_host),
+    )
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
