@@ -1,0 +1,895 @@
+{
+  "registry_version": 1,
+  "source": {
+    "system": "demo",
+    "kind": "postgres",
+    "database": "customer_demo"
+  },
+  "tools": [
+    {
+      "name": "get_customers_by_id",
+      "description": "Get one customer by its id. Returns every column: id, business_name, contact_name, phone, email, pan, aadhaar, address_line, city, pin_code, customer_since. Use this when you already know the customer's id, for example from a search_customers result; if you don't know the id, use search_customers. Example call: get_customers_by_id({\"id\": 42})",
+      "write": false,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The customer's id."
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "connector": "postgres",
+        "table": "customers",
+        "operation": "get_by_id",
+        "primary_key": "id",
+        "columns": [
+          "id",
+          "business_name",
+          "contact_name",
+          "phone",
+          "email",
+          "pan",
+          "aadhaar",
+          "address_line",
+          "city",
+          "pin_code",
+          "customer_since"
+        ]
+      }
+    },
+    {
+      "name": "search_customers",
+      "description": "Search shops in and around Mysuru that buy from the distributor (name, contact, city, PIN code). Returns up to `limit` customers (default 20, at most 50), ordered by id, each with: id, business_name, contact_name, phone, email, pan, aadhaar, address_line, city, pin_code, customer_since. Use this to find customers when you don't know the id. Every filter is optional and they are combined with AND; text filters are case-insensitive partial matches. Filters: business_name, contact_name, address_line, city, pin_code, customer_since_from, customer_since_to. Example call: search_customers({\"city\": \"Mandya\"})",
+      "write": false,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "business_name": {
+            "type": "string",
+            "description": "Only rows whose business name contains this text (any case)."
+          },
+          "contact_name": {
+            "type": "string",
+            "description": "Only rows whose contact name contains this text (any case)."
+          },
+          "address_line": {
+            "type": "string",
+            "description": "Only rows whose address line contains this text (any case)."
+          },
+          "city": {
+            "type": "string",
+            "description": "Only rows whose city contains this text (any case)."
+          },
+          "pin_code": {
+            "type": "string",
+            "description": "Only rows whose pin code contains this text (any case)."
+          },
+          "customer_since_from": {
+            "type": "string",
+            "format": "date",
+            "description": "Only rows with customer since on or after this date (YYYY-MM-DD)."
+          },
+          "customer_since_to": {
+            "type": "string",
+            "format": "date",
+            "description": "Only rows with customer since on or before this date (YYYY-MM-DD)."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "default": 20,
+            "description": "Most rows to return (default 20, at most 50)."
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "default": 0,
+            "description": "Rows to skip, for the next page of results."
+          }
+        },
+        "additionalProperties": false
+      },
+      "binding": {
+        "connector": "postgres",
+        "table": "customers",
+        "operation": "search",
+        "primary_key": "id",
+        "columns": [
+          "id",
+          "business_name",
+          "contact_name",
+          "phone",
+          "email",
+          "pan",
+          "aadhaar",
+          "address_line",
+          "city",
+          "pin_code",
+          "customer_since"
+        ],
+        "filters": [
+          {
+            "param": "business_name",
+            "column": "business_name",
+            "match": "contains"
+          },
+          {
+            "param": "contact_name",
+            "column": "contact_name",
+            "match": "contains"
+          },
+          {
+            "param": "address_line",
+            "column": "address_line",
+            "match": "contains"
+          },
+          {
+            "param": "city",
+            "column": "city",
+            "match": "contains"
+          },
+          {
+            "param": "pin_code",
+            "column": "pin_code",
+            "match": "contains"
+          },
+          {
+            "param": "customer_since_from",
+            "column": "customer_since",
+            "match": "from"
+          },
+          {
+            "param": "customer_since_to",
+            "column": "customer_since",
+            "match": "to"
+          }
+        ],
+        "max_limit": 50
+      }
+    },
+    {
+      "name": "create_customers",
+      "description": "Create a new customer (shops in and around Mysuru that buy from the distributor (name, contact, city, PIN code)). This is a write: it does not run straight away. The gateway saves it as a pending request with a preview, and a person must approve it first. Required fields: business_name, contact_name, phone, email, pan, aadhaar, address_line, city, pin_code, customer_since. Example call: create_customers({\"business_name\": \"Kaveri Stores\", \"contact_name\": \"Ravi Kumar\", \"phone\": \"+919000000001\", \"email\": \"kaveri.stores@example.com\", \"pan\": \"ABCPK1234F\", \"aadhaar\": \"012345678901\", \"address_line\": \"12 Temple Road\", \"city\": \"Mandya\", \"pin_code\": \"571401\", \"customer_since\": \"2026-12-01\"})",
+      "write": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "business_name": {
+            "type": "string",
+            "description": "Business name."
+          },
+          "contact_name": {
+            "type": "string",
+            "description": "Contact name."
+          },
+          "phone": {
+            "type": "string",
+            "description": "Phone."
+          },
+          "email": {
+            "type": "string",
+            "description": "Email."
+          },
+          "pan": {
+            "type": "string",
+            "description": "Pan."
+          },
+          "aadhaar": {
+            "type": "string",
+            "description": "Aadhaar."
+          },
+          "address_line": {
+            "type": "string",
+            "description": "Address line."
+          },
+          "city": {
+            "type": "string",
+            "description": "City."
+          },
+          "pin_code": {
+            "type": "string",
+            "description": "Pin code."
+          },
+          "customer_since": {
+            "type": "string",
+            "format": "date",
+            "description": "Customer since."
+          }
+        },
+        "required": [
+          "business_name",
+          "contact_name",
+          "phone",
+          "email",
+          "pan",
+          "aadhaar",
+          "address_line",
+          "city",
+          "pin_code",
+          "customer_since"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "connector": "postgres",
+        "table": "customers",
+        "operation": "create",
+        "primary_key": "id",
+        "columns": [
+          "business_name",
+          "contact_name",
+          "phone",
+          "email",
+          "pan",
+          "aadhaar",
+          "address_line",
+          "city",
+          "pin_code",
+          "customer_since"
+        ]
+      }
+    },
+    {
+      "name": "update_customers",
+      "description": "Change fields of one existing customer, found by its id. Only the fields you pass are changed. This is a write: it does not run straight away. The gateway saves it as a pending request with a preview of the row before and after, and a person must approve it first. Example call: update_customers({\"id\": 12, \"city\": \"Hunsur\"})",
+      "write": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The id of the customer to change."
+          },
+          "business_name": {
+            "type": "string",
+            "description": "Business name."
+          },
+          "contact_name": {
+            "type": "string",
+            "description": "Contact name."
+          },
+          "phone": {
+            "type": "string",
+            "description": "Phone."
+          },
+          "email": {
+            "type": "string",
+            "description": "Email."
+          },
+          "pan": {
+            "type": "string",
+            "description": "Pan."
+          },
+          "aadhaar": {
+            "type": "string",
+            "description": "Aadhaar."
+          },
+          "address_line": {
+            "type": "string",
+            "description": "Address line."
+          },
+          "city": {
+            "type": "string",
+            "description": "City."
+          },
+          "pin_code": {
+            "type": "string",
+            "description": "Pin code."
+          },
+          "customer_since": {
+            "type": "string",
+            "format": "date",
+            "description": "Customer since."
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "minProperties": 2,
+        "additionalProperties": false
+      },
+      "binding": {
+        "connector": "postgres",
+        "table": "customers",
+        "operation": "update",
+        "primary_key": "id",
+        "columns": [
+          "business_name",
+          "contact_name",
+          "phone",
+          "email",
+          "pan",
+          "aadhaar",
+          "address_line",
+          "city",
+          "pin_code",
+          "customer_since"
+        ]
+      }
+    },
+    {
+      "name": "get_invoices_by_id",
+      "description": "Get one invoice by its id. Returns every column: id, invoice_number, order_id, invoice_date, due_date, total_amount, status, paid_on. Use this when you already know the invoice's id, for example from a search_invoices result; if you don't know the id, use search_invoices. Example call: get_invoices_by_id({\"id\": 42})",
+      "write": false,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The invoice's id."
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "connector": "postgres",
+        "table": "invoices",
+        "operation": "get_by_id",
+        "primary_key": "id",
+        "columns": [
+          "id",
+          "invoice_number",
+          "order_id",
+          "invoice_date",
+          "due_date",
+          "total_amount",
+          "status",
+          "paid_on"
+        ]
+      }
+    },
+    {
+      "name": "search_invoices",
+      "description": "Search invoices for delivered orders, with amount, due date and paid/unpaid status. Returns up to `limit` invoices (default 20, at most 50), ordered by id, each with: id, invoice_number, order_id, invoice_date, due_date, total_amount, status, paid_on. Use this to find invoices when you don't know the id. Every filter is optional and they are combined with AND; text filters are case-insensitive partial matches. Filters: invoice_number, order_id, invoice_date_from, invoice_date_to, due_date_from, due_date_to, status, paid_on_from, paid_on_to. Example call: search_invoices({\"status\": \"unpaid\", \"due_date_to\": \"2026-11-30\"})",
+      "write": false,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "invoice_number": {
+            "type": "string",
+            "description": "Only rows whose invoice number contains this text (any case)."
+          },
+          "order_id": {
+            "type": "integer",
+            "description": "Only rows whose order id is exactly this."
+          },
+          "invoice_date_from": {
+            "type": "string",
+            "format": "date",
+            "description": "Only rows with invoice date on or after this date (YYYY-MM-DD)."
+          },
+          "invoice_date_to": {
+            "type": "string",
+            "format": "date",
+            "description": "Only rows with invoice date on or before this date (YYYY-MM-DD)."
+          },
+          "due_date_from": {
+            "type": "string",
+            "format": "date",
+            "description": "Only rows with due date on or after this date (YYYY-MM-DD)."
+          },
+          "due_date_to": {
+            "type": "string",
+            "format": "date",
+            "description": "Only rows with due date on or before this date (YYYY-MM-DD)."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "unpaid",
+              "paid"
+            ],
+            "description": "Only rows whose status is exactly this."
+          },
+          "paid_on_from": {
+            "type": "string",
+            "format": "date",
+            "description": "Only rows with paid on on or after this date (YYYY-MM-DD)."
+          },
+          "paid_on_to": {
+            "type": "string",
+            "format": "date",
+            "description": "Only rows with paid on on or before this date (YYYY-MM-DD)."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "default": 20,
+            "description": "Most rows to return (default 20, at most 50)."
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "default": 0,
+            "description": "Rows to skip, for the next page of results."
+          }
+        },
+        "additionalProperties": false
+      },
+      "binding": {
+        "connector": "postgres",
+        "table": "invoices",
+        "operation": "search",
+        "primary_key": "id",
+        "columns": [
+          "id",
+          "invoice_number",
+          "order_id",
+          "invoice_date",
+          "due_date",
+          "total_amount",
+          "status",
+          "paid_on"
+        ],
+        "filters": [
+          {
+            "param": "invoice_number",
+            "column": "invoice_number",
+            "match": "contains"
+          },
+          {
+            "param": "order_id",
+            "column": "order_id",
+            "match": "exact"
+          },
+          {
+            "param": "invoice_date_from",
+            "column": "invoice_date",
+            "match": "from"
+          },
+          {
+            "param": "invoice_date_to",
+            "column": "invoice_date",
+            "match": "to"
+          },
+          {
+            "param": "due_date_from",
+            "column": "due_date",
+            "match": "from"
+          },
+          {
+            "param": "due_date_to",
+            "column": "due_date",
+            "match": "to"
+          },
+          {
+            "param": "status",
+            "column": "status",
+            "match": "exact"
+          },
+          {
+            "param": "paid_on_from",
+            "column": "paid_on",
+            "match": "from"
+          },
+          {
+            "param": "paid_on_to",
+            "column": "paid_on",
+            "match": "to"
+          }
+        ],
+        "max_limit": 50
+      }
+    },
+    {
+      "name": "get_order_items_by_id",
+      "description": "Get one order item by its id. Returns every column: id, order_id, product_id, quantity, unit_price, line_total. Use this when you already know the order item's id, for example from a search_order_items result; if you don't know the id, use search_order_items. Example call: get_order_items_by_id({\"id\": 42})",
+      "write": false,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The order item's id."
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "connector": "postgres",
+        "table": "order_items",
+        "operation": "get_by_id",
+        "primary_key": "id",
+        "columns": [
+          "id",
+          "order_id",
+          "product_id",
+          "quantity",
+          "unit_price",
+          "line_total"
+        ]
+      }
+    },
+    {
+      "name": "search_order_items",
+      "description": "Search the product lines of each order (product, quantity, unit price, line total). Returns up to `limit` order items (default 20, at most 50), ordered by id, each with: id, order_id, product_id, quantity, unit_price, line_total. Use this to find order items when you don't know the id. Every filter is optional and they are combined with AND; text filters are case-insensitive partial matches. Filters: order_id, product_id. Example call: search_order_items({\"order_id\": 345})",
+      "write": false,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "order_id": {
+            "type": "integer",
+            "description": "Only rows whose order id is exactly this."
+          },
+          "product_id": {
+            "type": "integer",
+            "description": "Only rows whose product id is exactly this."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "default": 20,
+            "description": "Most rows to return (default 20, at most 50)."
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "default": 0,
+            "description": "Rows to skip, for the next page of results."
+          }
+        },
+        "additionalProperties": false
+      },
+      "binding": {
+        "connector": "postgres",
+        "table": "order_items",
+        "operation": "search",
+        "primary_key": "id",
+        "columns": [
+          "id",
+          "order_id",
+          "product_id",
+          "quantity",
+          "unit_price",
+          "line_total"
+        ],
+        "filters": [
+          {
+            "param": "order_id",
+            "column": "order_id",
+            "match": "exact"
+          },
+          {
+            "param": "product_id",
+            "column": "product_id",
+            "match": "exact"
+          }
+        ],
+        "max_limit": 50
+      }
+    },
+    {
+      "name": "get_orders_by_id",
+      "description": "Get one order by its id. Returns every column: id, customer_id, order_date, status. Use this when you already know the order's id, for example from a search_orders result; if you don't know the id, use search_orders. Example call: get_orders_by_id({\"id\": 42})",
+      "write": false,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The order's id."
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "connector": "postgres",
+        "table": "orders",
+        "operation": "get_by_id",
+        "primary_key": "id",
+        "columns": [
+          "id",
+          "customer_id",
+          "order_date",
+          "status"
+        ]
+      }
+    },
+    {
+      "name": "search_orders",
+      "description": "Search orders placed by customers, with date and status. Returns up to `limit` orders (default 20, at most 50), ordered by id, each with: id, customer_id, order_date, status. Use this to find orders when you don't know the id. Every filter is optional and they are combined with AND; text filters are case-insensitive partial matches. Filters: customer_id, order_date_from, order_date_to, status. Example call: search_orders({\"customer_id\": 12, \"status\": \"delivered\"})",
+      "write": false,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "customer_id": {
+            "type": "integer",
+            "description": "Only rows whose customer id is exactly this."
+          },
+          "order_date_from": {
+            "type": "string",
+            "format": "date",
+            "description": "Only rows with order date on or after this date (YYYY-MM-DD)."
+          },
+          "order_date_to": {
+            "type": "string",
+            "format": "date",
+            "description": "Only rows with order date on or before this date (YYYY-MM-DD)."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "confirmed",
+              "shipped",
+              "delivered",
+              "cancelled"
+            ],
+            "description": "Only rows whose status is exactly this."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "default": 20,
+            "description": "Most rows to return (default 20, at most 50)."
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "default": 0,
+            "description": "Rows to skip, for the next page of results."
+          }
+        },
+        "additionalProperties": false
+      },
+      "binding": {
+        "connector": "postgres",
+        "table": "orders",
+        "operation": "search",
+        "primary_key": "id",
+        "columns": [
+          "id",
+          "customer_id",
+          "order_date",
+          "status"
+        ],
+        "filters": [
+          {
+            "param": "customer_id",
+            "column": "customer_id",
+            "match": "exact"
+          },
+          {
+            "param": "order_date_from",
+            "column": "order_date",
+            "match": "from"
+          },
+          {
+            "param": "order_date_to",
+            "column": "order_date",
+            "match": "to"
+          },
+          {
+            "param": "status",
+            "column": "status",
+            "match": "exact"
+          }
+        ],
+        "max_limit": 50
+      }
+    },
+    {
+      "name": "create_orders",
+      "description": "Create a new order (orders placed by customers, with date and status). This is a write: it does not run straight away. The gateway saves it as a pending request with a preview, and a person must approve it first. Required fields: customer_id, order_date, status. Example call: create_orders({\"customer_id\": 12, \"order_date\": \"2026-12-01\", \"status\": \"pending\"})",
+      "write": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "customer_id": {
+            "type": "integer",
+            "description": "Customer id."
+          },
+          "order_date": {
+            "type": "string",
+            "format": "date",
+            "description": "Order date."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "confirmed",
+              "shipped",
+              "delivered",
+              "cancelled"
+            ],
+            "description": "Status."
+          }
+        },
+        "required": [
+          "customer_id",
+          "order_date",
+          "status"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "connector": "postgres",
+        "table": "orders",
+        "operation": "create",
+        "primary_key": "id",
+        "columns": [
+          "customer_id",
+          "order_date",
+          "status"
+        ]
+      }
+    },
+    {
+      "name": "update_orders",
+      "description": "Change fields of one existing order, found by its id. Only the fields you pass are changed. This is a write: it does not run straight away. The gateway saves it as a pending request with a preview of the row before and after, and a person must approve it first. Example call: update_orders({\"id\": 345, \"status\": \"shipped\"})",
+      "write": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The id of the order to change."
+          },
+          "customer_id": {
+            "type": "integer",
+            "description": "Customer id."
+          },
+          "order_date": {
+            "type": "string",
+            "format": "date",
+            "description": "Order date."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "confirmed",
+              "shipped",
+              "delivered",
+              "cancelled"
+            ],
+            "description": "Status."
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "minProperties": 2,
+        "additionalProperties": false
+      },
+      "binding": {
+        "connector": "postgres",
+        "table": "orders",
+        "operation": "update",
+        "primary_key": "id",
+        "columns": [
+          "customer_id",
+          "order_date",
+          "status"
+        ]
+      }
+    },
+    {
+      "name": "get_products_by_id",
+      "description": "Get one product by its id. Returns every column: id, sku, name, category, unit_price, stock_qty. Use this when you already know the product's id, for example from a search_products result; if you don't know the id, use search_products. Example call: get_products_by_id({\"id\": 42})",
+      "write": false,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The product's id."
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "connector": "postgres",
+        "table": "products",
+        "operation": "get_by_id",
+        "primary_key": "id",
+        "columns": [
+          "id",
+          "sku",
+          "name",
+          "category",
+          "unit_price",
+          "stock_qty"
+        ]
+      }
+    },
+    {
+      "name": "search_products",
+      "description": "Search groceries the distributor sells, with SKU, category, price in rupees and stock. Returns up to `limit` products (default 20, at most 50), ordered by id, each with: id, sku, name, category, unit_price, stock_qty. Use this to find products when you don't know the id. Every filter is optional and they are combined with AND; text filters are case-insensitive partial matches. Filters: sku, name, category. Example call: search_products({\"category\": \"Pulses\"})",
+      "write": false,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "sku": {
+            "type": "string",
+            "description": "Only rows whose sku contains this text (any case)."
+          },
+          "name": {
+            "type": "string",
+            "description": "Only rows whose name contains this text (any case)."
+          },
+          "category": {
+            "type": "string",
+            "description": "Only rows whose category contains this text (any case)."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "default": 20,
+            "description": "Most rows to return (default 20, at most 50)."
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "default": 0,
+            "description": "Rows to skip, for the next page of results."
+          }
+        },
+        "additionalProperties": false
+      },
+      "binding": {
+        "connector": "postgres",
+        "table": "products",
+        "operation": "search",
+        "primary_key": "id",
+        "columns": [
+          "id",
+          "sku",
+          "name",
+          "category",
+          "unit_price",
+          "stock_qty"
+        ],
+        "filters": [
+          {
+            "param": "sku",
+            "column": "sku",
+            "match": "contains"
+          },
+          {
+            "param": "name",
+            "column": "name",
+            "match": "contains"
+          },
+          {
+            "param": "category",
+            "column": "category",
+            "match": "contains"
+          }
+        ],
+        "max_limit": 50
+      }
+    }
+  ]
+}
