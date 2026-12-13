@@ -12,6 +12,7 @@ Two API errors are handled here, because they say nothing about the descriptions
   requests per model per day; carrying on would score dozens of tasks as "wrong".
 - 503 (model overloaded): wait and try again, at most twice. Every attempt counts
   towards the call limit.
+Free-tier keys also limit requests per minute, so `pace_seconds` spaces calls out.
 """
 
 import os
@@ -64,19 +65,29 @@ class Gemini:
     client: object  # genai.Client, or a fake in tests
     model: str
     max_calls: int
+    pace_seconds: float = 0  # least time between two requests (per-minute rate limits)
     calls_made: int = field(default=0)
     sleep: Callable[[float], None] = field(default=time.sleep)  # tests pass a no-op
+    last_call: float | None = field(default=None)
 
     @classmethod
-    def from_env(cls, max_calls: int) -> "Gemini":
+    def from_env(cls, max_calls: int, pace_seconds: float = 0) -> "Gemini":
         api_key, model = model_settings()
-        return cls(genai.Client(api_key=api_key), model, max_calls)
+        return cls(genai.Client(api_key=api_key), model, max_calls, pace_seconds)
+
+    def _wait_for_pace(self) -> None:
+        if self.last_call is not None:
+            remaining = self.pace_seconds - (time.monotonic() - self.last_call)
+            if remaining > 0:
+                self.sleep(remaining)
+        self.last_call = time.monotonic()
 
     def _generate(self, contents: str, config: types.GenerateContentConfig):
         for wait in [*RETRY_WAITS, None]:
             if self.calls_made >= self.max_calls:
                 raise SpendLimitReached(f"Stopped at the limit of {self.max_calls} API calls")
             self.calls_made += 1
+            self._wait_for_pace()
             try:
                 return self.client.models.generate_content(
                     model=self.model, contents=contents, config=config

@@ -5,6 +5,7 @@ Run by a developer (needs GEMINI_API_KEY and GEMINI_MODEL in .env):
     uv run python -m evals.run_evals --out after          # after describe_tools + generate
     uv run python -m evals.run_evals --dry-run            # check everything, call nothing
     uv run python -m evals.run_evals --list-models        # which models the key can use
+    add --pace 5 on a free-tier key (at most 12 requests a minute)
 
 Each request in evals/tasks.yaml is sent once (per repeat) with all 14 tools from
 tools/registry.json and the gateway's own instructions, exactly what an MCP client sees.
@@ -207,6 +208,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--split", choices=[*SPLITS, "all"], default="all")
     parser.add_argument("--repeats", type=int, default=1, help="identical runs, for variance")
     parser.add_argument("--max-calls", type=int, default=DEFAULT_MAX_CALLS, help="spend limit")
+    parser.add_argument(
+        "--pace", type=float, default=0, help="seconds between requests (free-tier limits)"
+    )
     parser.add_argument("--dry-run", action="store_true", help="check inputs; no API calls")
     parser.add_argument("--list-models", action="store_true")
     args = parser.parse_args(argv)
@@ -223,7 +227,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     try:
-        report = evaluate(Gemini.from_env(args.max_calls), tasks, tools, args.repeats)
+        model = Gemini.from_env(args.max_calls, args.pace)
+        report = evaluate(model, tasks, tools, args.repeats)
     except (SpendLimitReached, QuotaExhausted) as error:
         print(f"Stopped, nothing written: {str(error)[:600]}", file=sys.stderr)
         return 1

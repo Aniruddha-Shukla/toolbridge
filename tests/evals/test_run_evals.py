@@ -148,3 +148,11 @@ def test_an_overloaded_model_is_retried_and_each_try_counts(fake_client, tasks, 
     assert waits == [10, 30]
     assert report["api_calls"] == 52 and report["complete"] is False
     assert report["records"][0]["error"].startswith("APIError: 503")
+
+
+def test_pace_spaces_requests_out(fake_client):
+    waits = []
+    model = Gemini(fake_client(), "m", 3, pace_seconds=5, sleep=waits.append)
+    model.write_text("a")
+    model.write_text("b")
+    assert len(waits) == 1 and 4.9 < waits[0] <= 5  # no wait before the first request

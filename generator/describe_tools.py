@@ -129,6 +129,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--results", type=Path, default=DEFAULT_RESULTS)
     parser.add_argument("--max-calls", type=int, default=DEFAULT_MAX_CALLS, help="spend limit")
+    parser.add_argument("--pace", type=float, default=0, help="seconds between requests")
     parser.add_argument("--dry-run", action="store_true", help="print prompts; no API calls")
     args = parser.parse_args(argv)
 
@@ -144,7 +145,7 @@ def main(argv: list[str] | None = None) -> int:
         print("No dev failures: nothing to rewrite.")
         return 0
     tools = json.loads(REGISTRY_FILE.read_text(encoding="utf-8"))["tools"]
-    model = None if args.dry_run else Gemini.from_env(args.max_calls)
+    model = None if args.dry_run else Gemini.from_env(args.max_calls, args.pace)
     proposals = propose(model, tools, failures)
     if args.dry_run:
         return 0
