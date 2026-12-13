@@ -6,7 +6,6 @@ import re
 import psycopg
 import pytest
 
-from demo_db import verhoeff
 from demo_db.seed import (
     AADHAAR_REGEX,
     EMAIL_REGEX,
@@ -17,6 +16,7 @@ from demo_db.seed import (
     make_pan,
     make_phone,
 )
+from gateway.pii import verhoeff
 
 # (child table, child column, parent table). Every foreign key in schema.sql.
 FOREIGN_KEYS = [

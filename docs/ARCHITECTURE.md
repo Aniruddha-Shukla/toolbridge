@@ -1,8 +1,8 @@
 # ToolBridge architecture
 
-> Status: **Phases 1-4 built** (demo database; generator -> `tools/registry.json`; MCP
+> Status: **Phases 1-5 built** (demo database; generator -> `tools/registry.json`; MCP
 > gateway at `http://127.0.0.1:8000/mcp` with API-key auth, default-deny policy, write
-> approvals and an append-only audit log). PII masking (step 5) arrives in Phase 5. Everything else is planned;
+> approvals, an append-only audit log and Presidio-based PII masking). Everything else is planned;
 > the table at the bottom shows which phase creates each module. Update this file whenever
 > a module is added, moved or renamed.
 
@@ -43,7 +43,7 @@ flowchart TD
     G --> R3["return: approval id + preview"]
     E -->|"allowed, read tool"| F["4. execute<br/>connector runs parameterised query<br/>with the gateway's own credentials"]
     F <--> T[("Target system<br/>customer_demo Postgres")]
-    F --> M["5. pii<br/>mask Aadhaar, PAN,<br/>Indian phone, email"]
+    F --> M["5. pii (gateway/pii)<br/>mask Aadhaar, PAN, Indian mobile, email<br/>unless role in unmasked_pii_roles"]
     M --> R4["return: masked result"]
 
     R1 --> L["6. audit<br/>one audit_log row per call:<br/>time, user, role, tool, redacted args,<br/>decision, latency_ms, status"]
@@ -62,6 +62,9 @@ How to read it:
   code this is a `try/finally` in `pipeline.py`, so a crash cannot skip the audit row;
   the API-key gate writes the row for a 401 itself. If the audit row cannot be written,
   the call fails (fail closed).
+- Step 5 (ADR 0010) applies to everything returned to the caller, not only read rows:
+  approval previews and error messages are masked too. Roles listed in
+  `unmasked_pii_roles` (admin) skip it. The audit log is masked for every role.
 - Step 1 happens at the HTTP edge, before MCP: an unauthenticated request never reaches
   the MCP server. The pipeline receives a `Caller(user, role)`, never the key.
 - Four database roles, least privilege (ADRs 0002, 0009): `tb_reader` (SELECT, reads and
@@ -104,7 +107,7 @@ sequenceDiagram
 | Demo schema (tables, constraints, `tb_reader`/`tb_writer` grants) | `demo_db/schema.sql` | `demo_db/seed.py` | 1 |
 | Fake data seed (Faker `en_IN`, fixed seed, resets first) | `demo_db/seed.py` | developer, `tests/demo_db` | 1 |
 | Connections to the demo databases from `.env` | `demo_db/db.py` | `demo_db/seed.py`, `tests/demo_db` | 1 |
-| Verhoeff check digit (last digit of Aadhaar) | `demo_db/verhoeff.py` | `demo_db/seed.py` (maybe `gateway/pii.py` in 5) | 1 |
+| Verhoeff check digit (last digit of Aadhaar) | `gateway/pii/verhoeff.py` (moved from `demo_db/` in 5) | Aadhaar recognizer, `demo_db/seed.py` | 1 |
 | Read schema (tables, columns, indexes, enums) | `generator/sql_introspect.py` | `generator/generate.py` | 2 |
 | Tables -> tool definitions (search rules, descriptions) | `generator/tool_builder.py` | `generator/generate.py` | 2 |
 | Write tables, PII columns, wording, examples | `generator/config.yaml` | `generator/generate.py` | 2 |
@@ -124,8 +127,9 @@ sequenceDiagram
 | Approvals CLI (`list`/`show`/`approve`/`reject`) | `gateway/approvals/__main__.py` | developer (`python -m gateway.approvals`) | 4 |
 | Audit log writer, argument redaction | `gateway/audit.py` | pipeline (in `finally`), approvals, API-key gate | 4 |
 | Gateway DB tables, `tb_gateway` role, setup CLI | `gateway/db.py` | audit, approvals; developer (`python -m gateway.db`) | 4 |
-| PII detection and masking (Presidio) | `gateway/pii/` | `gateway/pipeline.py`, `gateway/audit.py` | 5 |
-| PII precision/recall cases and scorer | `evals/pii_cases.yaml`, `evals/results/pii.json` | developer, CI | 5 |
+| PII recognizers: Aadhaar, PAN, Indian mobile, email | `gateway/pii/recognizers.py` | `gateway/pii/masking.py` | 5 |
+| PII masking with hints (`PiiMasker`) | `gateway/pii/masking.py` | pipeline (step 5), audit, approvals CLI, `evals/score_pii.py` | 5 |
+| PII precision/recall cases and scorer | `evals/pii_cases.yaml`, `evals/score_pii.py` -> `evals/results/pii.json` | developer (`python -m evals.score_pii`) | 5 |
 | Tool-selection tasks (35 dev / 15 held-out) | `evals/tasks.yaml` | `evals/run_evals.py` | 6 |
 | Eval runner and description rewriter | `evals/run_evals.py`, `generator/describe_tools.py` | developer (CLI) | 6 |
 | OpenAPI -> tool definitions | `generator/openapi_parser.py` | developer (CLI) | 7 |

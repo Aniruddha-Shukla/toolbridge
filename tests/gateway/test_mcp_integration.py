@@ -117,6 +117,16 @@ def test_viewer_reads_through_the_gateway(gateway_url, test_keys):
     assert all(row["city"] == "Mandya" for row in result.structured_content["rows"])
 
 
+def test_results_over_mcp_are_masked_for_a_viewer_and_not_for_an_admin(gateway_url, test_keys):
+    """Step 5 over the real transport: what leaves the gateway (structured and text content)."""
+    as_viewer = call_tool(gateway_url, test_keys["vera"], "get_customers_by_id", {"id": 1})
+    as_admin = call_tool(gateway_url, test_keys["ada"], "get_customers_by_id", {"id": 1})
+    raw_aadhaar = as_admin.structured_content["rows"][0]["aadhaar"]
+    assert raw_aadhaar.isdigit() and len(raw_aadhaar) == 12
+    assert as_viewer.structured_content["rows"][0]["aadhaar"] == "XXXX XXXX " + raw_aadhaar[-4:]
+    assert raw_aadhaar not in str(as_viewer.content)
+
+
 def test_viewer_is_denied_create_orders_and_the_denial_is_logged(
     gateway_url, test_keys, clean_gateway_db, audit_rows
 ):
@@ -179,6 +189,8 @@ def test_api_keys_are_never_stored_by_the_gateway(gateway_url, test_keys, clean_
 
 def test_broken_policy_file_stops_the_gateway_from_starting(test_settings, tmp_path):
     broken = tmp_path / "policies.yaml"
-    broken.write_text("approver_roles: [admin]\nrules:\n  - {role: viewer, acess: read}\n")
+    broken.write_text(
+        "approver_roles: [admin]\nunmasked_pii_roles: []\nrules:\n  - {role: viewer, acess: read}\n"
+    )
     with pytest.raises(PolicyError):
         create_app(dataclasses.replace(test_settings, policies_file=broken))

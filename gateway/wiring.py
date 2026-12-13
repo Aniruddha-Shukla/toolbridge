@@ -16,6 +16,7 @@ from gateway.approvals import Approvals
 from gateway.audit import AuditLog
 from gateway.auth import Authenticator
 from gateway.db import make_engine
+from gateway.pii.masking import PiiMasker
 from gateway.pipeline import Pipeline
 from gateway.policy import Policy, load_policy
 from gateway.registry import Registry, load_registry
@@ -31,6 +32,7 @@ class Gateway:
     reader: PostgresConnector
     writer: PostgresConnector
     gateway_engine: Engine
+    masker: PiiMasker
     audit: AuditLog
     approvals: Approvals
     pipeline: Pipeline
@@ -67,9 +69,10 @@ def build_gateway(settings: Settings | None = None) -> Gateway:
         settings.gateway_db_user,
         settings.gateway_db_password,
     )
-    audit = AuditLog(gateway_engine)
+    masker = PiiMasker()
+    audit = AuditLog(gateway_engine, masker)
     approvals = Approvals(gateway_engine, registry, reader, writer, policy, audit)
-    pipeline = Pipeline(registry, reader, policy, approvals, audit)
+    pipeline = Pipeline(registry, reader, policy, approvals, audit, masker)
     return Gateway(
         settings,
         registry,
@@ -78,6 +81,7 @@ def build_gateway(settings: Settings | None = None) -> Gateway:
         reader,
         writer,
         gateway_engine,
+        masker,
         audit,
         approvals,
         pipeline,

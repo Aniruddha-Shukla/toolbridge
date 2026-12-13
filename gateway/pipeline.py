@@ -7,10 +7,13 @@ and returns a plain dict, so it can be tested directly. The full pipeline
     1 auth -> 2 policy -> 3 approvals (writes) -> 4 execute -> 5 PII masking -> 6 audit
 
 Step 1 (auth) happens before this, at the HTTP gate in gateway.main, which turns the API
-key into a `Caller` or answers 401. Step 5 (PII masking) arrives in Phase 5.
-Step 6 (audit) runs in a `finally`, so every call is logged: allowed, refused or failed.
+key into a `Caller` or answers 401. Step 5 masks personal data in everything returned to
+the caller (rows, approval previews, error messages) unless the policy lets the caller's
+role see it unmasked. Step 6 (audit) runs in a `finally`, so every call is logged:
+allowed, refused or failed.
 """
 
+import logging
 import time
 from dataclasses import dataclass
 
@@ -20,8 +23,11 @@ from connectors.postgres import NoSuchRow, PostgresConnector
 from gateway.approvals import Approvals
 from gateway.audit import AuditLog, AuditRecord
 from gateway.auth import Caller
+from gateway.pii.masking import PiiMasker
 from gateway.policy import Policy
 from gateway.registry import Registry, ToolDefinition
+
+logger = logging.getLogger(__name__)
 
 
 class ToolCallError(Exception):
@@ -39,6 +45,7 @@ class Pipeline:
     policy: Policy
     approvals: Approvals
     audit: AuditLog
+    masker: PiiMasker
 
     def is_allowed(self, caller: Caller, tool_name: str) -> bool:
         """Unknown tool or no matching policy rule -> False (default-deny)."""
@@ -55,19 +62,33 @@ class Pipeline:
         record = AuditRecord(caller.user, caller.role, tool_name, arguments)
         started = time.perf_counter()
         try:
-            return self._run(caller, tool_name, arguments, record)
+            result = self._run(caller, tool_name, arguments, record)
+            # 5. PII masking. If it fails, the exception below is raised instead: an
+            # unmasked result is never returned by mistake.
+            return self.mask_for(caller, result, tool_name)
         except ToolCallError as error:
             record.error = str(error)
-            raise
+            # Error messages can quote argument values, so they are masked as well.
+            raise ToolCallError(self.mask_for(caller, str(error), tool_name)) from None
         except Exception as error:
             record.status = "error"
             record.error = f"{type(error).__name__}: {error}"
             raise
         finally:
-            record.latency_ms = round((time.perf_counter() - started) * 1000)
+            record.latency_ms = round(elapsed_ms(started))
             # If this write fails, its exception replaces the result: a call that cannot
             # be audited does not succeed (fail closed).
             self.audit.write(record)
+
+    def mask_for(self, caller: Caller, value, tool_name: str):
+        """`value` with PII masked, unless the caller's role is in unmasked_pii_roles."""
+        if self.policy.can_see_unmasked_pii(caller.role):
+            return value
+        started = time.perf_counter()
+        masked = self.masker.mask_value(value)
+        # Masking time per result, an input to the Phase 8 latency budget.
+        logger.info("pii masking for %s took %.2f ms", tool_name, elapsed_ms(started))
+        return masked
 
     def _run(self, caller: Caller, tool_name: str, arguments: dict, record: AuditRecord):
         # 2. policy (default-deny). An unknown tool is refused the same way.
@@ -103,6 +124,10 @@ class Pipeline:
         rows = self.reader.run_read(tool.binding, arguments)
         record.status = "ok"
         return {"row_count": len(rows), "rows": rows}
+
+
+def elapsed_ms(started: float) -> float:
+    return (time.perf_counter() - started) * 1000
 
 
 def check_arguments(tool: ToolDefinition, arguments: dict) -> None:

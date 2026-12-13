@@ -3,7 +3,7 @@
 One phase per session. A phase is done only when **every** acceptance check passes and
 the "every phase" checklist is complete. Record the results in `docs/BUILD_LOG.md`.
 
-**Current phase: 5 (next).** Phases 1 to 4 done on 2026-12-13 (see BUILD_LOG). File names and prompts now follow `docs/PHASE_PROMPTS.md`, which wins where it differs from this file. Plan approved on 2026-12-13. Q1 and Q4
+**Current phase: 6 (next).** Phases 1 to 5 done on 2026-12-13 (see BUILD_LOG). File names and prompts now follow `docs/PHASE_PROMPTS.md`, which wins where it differs from this file. Plan approved on 2026-12-13. Q1 and Q4
 are answered (see the bottom); Q2 and Q3 are still open, so use the recommended option for
 each until they are answered.
 

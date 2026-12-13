@@ -10,6 +10,7 @@ every tool's table and columns exist, and refuses to start otherwise.
 """
 
 import json
+import logging
 import time
 from contextlib import asynccontextmanager
 
@@ -72,7 +73,22 @@ async def send_401(send) -> None:
     await send({"type": "http.response.body", "body": body.encode()})
 
 
+def show_gateway_logs() -> None:
+    """Print the gateway's own INFO logs (e.g. PII masking time) next to uvicorn's.
+
+    uvicorn sets up logging only for its own loggers, so without this our `gateway.*`
+    messages would be dropped. Other libraries' loggers are left as they are.
+    """
+    gateway_logger = logging.getLogger("gateway")
+    if not gateway_logger.handlers:
+        handler = logging.StreamHandler()
+        handler.setFormatter(logging.Formatter("%(levelname)s:     %(name)s: %(message)s"))
+        gateway_logger.addHandler(handler)
+        gateway_logger.setLevel(logging.INFO)
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
+    show_gateway_logs()
     gateway = build_gateway(settings)
     mcp_server = build_mcp_server(gateway.pipeline)
     # Stateless: every request stands alone, so more gateway copies can run behind a
@@ -88,7 +104,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             yield
         gateway.close()
 
-    app = FastAPI(title="ToolBridge", version="0.4.0", lifespan=lifespan)
+    app = FastAPI(title="ToolBridge", version="0.5.0", lifespan=lifespan)
 
     @app.get("/healthz")
     def healthz() -> dict:

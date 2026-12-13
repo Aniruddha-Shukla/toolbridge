@@ -1,10 +1,10 @@
-"""Unit tests for demo_db.verhoeff, the Aadhaar check-digit function. No database needed."""
+"""Unit tests for gateway.pii.verhoeff, the Aadhaar check-digit function. No database needed."""
 
 import random
 
 import pytest
 
-from demo_db import verhoeff
+from gateway.pii import verhoeff
 
 
 @pytest.mark.parametrize(

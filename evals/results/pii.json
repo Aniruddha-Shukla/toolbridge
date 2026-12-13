@@ -1,0 +1,176 @@
+{
+  "presidio_analyzer_version": "2.2.366",
+  "cases": 100,
+  "targets": {
+    "recall": 0.95,
+    "precision": 0.9
+  },
+  "results": {
+    "dev": {
+      "cases": 70,
+      "types": {
+        "aadhaar": {
+          "tp": 14,
+          "fp": 1,
+          "fn": 0,
+          "precision": 0.933,
+          "recall": 1.0,
+          "f1": 0.965
+        },
+        "pan": {
+          "tp": 12,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "mobile": {
+          "tp": 18,
+          "fp": 2,
+          "fn": 0,
+          "precision": 0.9,
+          "recall": 1.0,
+          "f1": 0.947
+        },
+        "email": {
+          "tp": 10,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        }
+      }
+    },
+    "test": {
+      "cases": 30,
+      "types": {
+        "aadhaar": {
+          "tp": 6,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "pan": {
+          "tp": 4,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "mobile": {
+          "tp": 6,
+          "fp": 0,
+          "fn": 1,
+          "precision": 1.0,
+          "recall": 0.857,
+          "f1": 0.923
+        },
+        "email": {
+          "tp": 4,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        }
+      }
+    },
+    "all": {
+      "cases": 100,
+      "types": {
+        "aadhaar": {
+          "tp": 20,
+          "fp": 1,
+          "fn": 0,
+          "precision": 0.952,
+          "recall": 1.0,
+          "f1": 0.975
+        },
+        "pan": {
+          "tp": 16,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "mobile": {
+          "tp": 24,
+          "fp": 2,
+          "fn": 1,
+          "precision": 0.923,
+          "recall": 0.96,
+          "f1": 0.941
+        },
+        "email": {
+          "tp": 14,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        }
+      }
+    }
+  },
+  "ms_per_case": {
+    "mean": 0.42,
+    "p95": 0.31,
+    "max": 26.07
+  },
+  "mistakes": [
+    {
+      "id": 36,
+      "split": "test",
+      "text": "Alt number 09752714841",
+      "missed": [
+        [
+          "mobile",
+          "09752714841"
+        ]
+      ],
+      "wrongly_found": []
+    },
+    {
+      "id": 72,
+      "split": "dev",
+      "text": "UPI ref 041228426586",
+      "missed": [],
+      "wrongly_found": [
+        [
+          "aadhaar",
+          "041228426586"
+        ]
+      ]
+    },
+    {
+      "id": 77,
+      "split": "dev",
+      "text": "Courier AWB 7834561290 picked up",
+      "missed": [],
+      "wrongly_found": [
+        [
+          "mobile",
+          "7834561290"
+        ]
+      ]
+    },
+    {
+      "id": 78,
+      "split": "dev",
+      "text": "Tracking no. 9123456780 (Blue Dart)",
+      "missed": [],
+      "wrongly_found": [
+        [
+          "mobile",
+          "9123456780"
+        ]
+      ]
+    }
+  ]
+}

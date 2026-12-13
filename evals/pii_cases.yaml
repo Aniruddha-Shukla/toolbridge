@@ -1,0 +1,489 @@
+# Labelled strings for measuring PII detection (Phase 5). Read by evals/score_pii.py.
+#
+# Each case: `text`, and `pii`: every Aadhaar, PAN, Indian mobile number and email in it,
+# written exactly as it appears in the text. Cases with `pii: []` contain none; many are
+# near misses on purpose (order and invoice numbers, GSTINs, PIN codes, amounts, bank and
+# UPI references, landlines, courier numbers).
+#
+# All values are made up. Aadhaar values start with 0 or 1, which UIDAI never issues
+# (ADR 0003); emails use example.com. Do not add real personal data.
+#
+# `split`: about a third of the cases (ids ending in 3, 6 or 9) are `test`. The
+# recognizers must not be tuned by looking at mistakes on test cases (ADR 0010).
+
+cases:
+  - id: 1
+    split: dev
+    text: "Aadhaar: 154879791050"
+    pii:
+      - {type: aadhaar, value: "154879791050"}
+  - id: 2
+    split: dev
+    text: "Customer Aadhaar 0591 0001 3580 verified at the counter."
+    pii:
+      - {type: aadhaar, value: "0591 0001 3580"}
+  - id: 3
+    split: test
+    text: "KYC done, aadhaar no. 0491-2089-6152."
+    pii:
+      - {type: aadhaar, value: "0491-2089-6152"}
+  - id: 4
+    split: dev
+    text: "Please update the record with 031036381809 as the Aadhaar number."
+    pii:
+      - {type: aadhaar, value: "031036381809"}
+  - id: 5
+    split: dev
+    text: "UID 0645 4892 0105 belongs to the owner of Sri Ganesh Traders."
+    pii:
+      - {type: aadhaar, value: "0645 4892 0105"}
+  - id: 6
+    split: test
+    text: "aadhaar=115161632862;city=Mysuru"
+    pii:
+      - {type: aadhaar, value: "115161632862"}
+  - id: 7
+    split: dev
+    text: "Scanned copy shows 0476 9366 8997 on the front."
+    pii:
+      - {type: aadhaar, value: "0476 9366 8997"}
+  - id: 8
+    split: dev
+    text: "Proprietor's Aadhaar (194975751112) is on file."
+    pii:
+      - {type: aadhaar, value: "194975751112"}
+  - id: 9
+    split: test
+    text: "Aadhaar 1273 1141 2234, PAN pending."
+    pii:
+      - {type: aadhaar, value: "1273 1141 2234"}
+  - id: 10
+    split: dev
+    text: "Number given: 119117691808"
+    pii:
+      - {type: aadhaar, value: "119117691808"}
+  - id: 11
+    split: dev
+    text: "KYC: 1186-3812-2319"
+    pii:
+      - {type: aadhaar, value: "1186-3812-2319"}
+  - id: 12
+    split: dev
+    text: "Aadhaar card no 170461615630 received by courier."
+    pii:
+      - {type: aadhaar, value: "170461615630"}
+  - id: 13
+    split: test
+    text: "Re-verify 0508 0592 3479 before approving credit."
+    pii:
+      - {type: aadhaar, value: "0508 0592 3479"}
+  - id: 14
+    split: dev
+    text: "Old Aadhaar 130058886918 replaced by 134549311794."
+    pii:
+      - {type: aadhaar, value: "130058886918"}
+      - {type: aadhaar, value: "134549311794"}
+  - id: 15
+    split: dev
+    text: "Aadhaar:111254852315"
+    pii:
+      - {type: aadhaar, value: "111254852315"}
+  - id: 16
+    split: test
+    text: "Full Aadhaar number as printed: 161280783173"
+    pii:
+      - {type: aadhaar, value: "161280783173"}
+  - id: 17
+    split: dev
+    text: "PAN: BKZPR4821Q"
+    pii:
+      - {type: pan, value: "BKZPR4821Q"}
+  - id: 18
+    split: dev
+    text: "Firm PAN AAKFV3390L for Vinayaka Agencies."
+    pii:
+      - {type: pan, value: "AAKFV3390L"}
+  - id: 19
+    split: test
+    text: "Company PAN is AACCS7712D, GST registered."
+    pii:
+      - {type: pan, value: "AACCS7712D"}
+  - id: 20
+    split: dev
+    text: "pan no. dmtps5521k"
+    pii:
+      - {type: pan, value: "dmtps5521k"}
+  - id: 21
+    split: dev
+    text: "Please quote PAN (CQWPM6045H) on every invoice."
+    pii:
+      - {type: pan, value: "CQWPM6045H"}
+  - id: 22
+    split: dev
+    text: "HUF account, PAN ABJHK2208E."
+    pii:
+      - {type: pan, value: "ABJHK2208E"}
+  - id: 23
+    split: test
+    text: "Trust PAN AAATG1187N, Mysuru."
+    pii:
+      - {type: pan, value: "AAATG1187N"}
+  - id: 24
+    split: dev
+    text: "Owner details: GHRPA9034B / Mysuru"
+    pii:
+      - {type: pan, value: "GHRPA9034B"}
+  - id: 25
+    split: dev
+    text: "PAN-EUVPS1276C"
+    pii:
+      - {type: pan, value: "EUVPS1276C"}
+  - id: 26
+    split: test
+    text: "Send TDS certificate for PAN FTLPK3341M."
+    pii:
+      - {type: pan, value: "FTLPK3341M"}
+  - id: 27
+    split: dev
+    text: "The PAN on the cheque leaf is JQAPN8820R."
+    pii:
+      - {type: pan, value: "JQAPN8820R"}
+  - id: 28
+    split: dev
+    text: "Verified PANs: AXDPB5512G, BNMPC7781T"
+    pii:
+      - {type: pan, value: "AXDPB5512G"}
+      - {type: pan, value: "BNMPC7781T"}
+  - id: 29
+    split: test
+    text: "Call +916290213507 before delivery."
+    pii:
+      - {type: mobile, value: "+916290213507"}
+  - id: 30
+    split: dev
+    text: "Mobile: +91 7746686896"
+    pii:
+      - {type: mobile, value: "+91 7746686896"}
+  - id: 31
+    split: dev
+    text: "Ph +91-7263893085 (shop)"
+    pii:
+      - {type: mobile, value: "+91-7263893085"}
+  - id: 32
+    split: dev
+    text: "Contact 6783891646 for payment."
+    pii:
+      - {type: mobile, value: "6783891646"}
+  - id: 33
+    split: test
+    text: "WhatsApp 79647 06733 for the price list."
+    pii:
+      - {type: mobile, value: "79647 06733"}
+  - id: 34
+    split: dev
+    text: "Reach Ravi on 8936066360 or 6730219908."
+    pii:
+      - {type: mobile, value: "8936066360"}
+      - {type: mobile, value: "6730219908"}
+  - id: 35
+    split: dev
+    text: "mobile no.6644593561"
+    pii:
+      - {type: mobile, value: "6644593561"}
+  - id: 36
+    split: test
+    text: "Alt number 09752714841"
+    pii:
+      - {type: mobile, value: "09752714841"}
+  - id: 37
+    split: dev
+    text: "+91 86510 05350 is the new number."
+    pii:
+      - {type: mobile, value: "+91 86510 05350"}
+  - id: 38
+    split: dev
+    text: "Tel: 8928150154, 8895515764"
+    pii:
+      - {type: mobile, value: "8928150154"}
+      - {type: mobile, value: "8895515764"}
+  - id: 39
+    split: test
+    text: "Delivery boy's phone is 8485449626."
+    pii:
+      - {type: mobile, value: "8485449626"}
+  - id: 40
+    split: dev
+    text: "Call 0091 6455440385 from abroad."
+    pii:
+      - {type: mobile, value: "6455440385"}
+  - id: 41
+    split: dev
+    text: "Phone:+918541844070"
+    pii:
+      - {type: mobile, value: "+918541844070"}
+  - id: 42
+    split: dev
+    text: "SMS sent to 9196310070 at 10:42."
+    pii:
+      - {type: mobile, value: "9196310070"}
+  - id: 43
+    split: test
+    text: "Customer called from 8660971199 about order 1042."
+    pii:
+      - {type: mobile, value: "8660971199"}
+  - id: 44
+    split: dev
+    text: "Numbers 9416475032/7976434731 both belong to the shop."
+    pii:
+      - {type: mobile, value: "9416475032"}
+      - {type: mobile, value: "7976434731"}
+  - id: 45
+    split: dev
+    text: "Mob. 97077-53044"
+    pii:
+      - {type: mobile, value: "97077-53044"}
+  - id: 46
+    split: test
+    text: "+91 89569 46991 (owner), landline 0821 2345678"
+    pii:
+      - {type: mobile, value: "+91 89569 46991"}
+  - id: 47
+    split: dev
+    text: "Send the invoice to kaveri.stores@example.com"
+    pii:
+      - {type: email, value: "kaveri.stores@example.com"}
+  - id: 48
+    split: dev
+    text: "Email: ravi.kumar88@example.com"
+    pii:
+      - {type: email, value: "ravi.kumar88@example.com"}
+  - id: 49
+    split: test
+    text: "cc accounts+mysuru@example.com on the reply"
+    pii:
+      - {type: email, value: "accounts+mysuru@example.com"}
+  - id: 50
+    split: dev
+    text: "Contact <lakshmi_traders@example.com> for returns."
+    pii:
+      - {type: email, value: "lakshmi_traders@example.com"}
+  - id: 51
+    split: dev
+    text: "mailto:orders@shop.example.com"
+    pii:
+      - {type: email, value: "orders@shop.example.com"}
+  - id: 52
+    split: dev
+    text: "Her email is Asha.Rao@Example.COM."
+    pii:
+      - {type: email, value: "Asha.Rao@Example.COM"}
+  - id: 53
+    split: test
+    text: "Write to billing@example.com or support@example.com"
+    pii:
+      - {type: email, value: "billing@example.com"}
+      - {type: email, value: "support@example.com"}
+  - id: 54
+    split: dev
+    text: "Reply-to: n.prasad1999@example.com"
+    pii:
+      - {type: email, value: "n.prasad1999@example.com"}
+  - id: 55
+    split: dev
+    text: "user email - deepa@example.com, phone pending"
+    pii:
+      - {type: email, value: "deepa@example.com"}
+  - id: 56
+    split: test
+    text: "anil-hegde@example.com asked for a credit note"
+    pii:
+      - {type: email, value: "anil-hegde@example.com"}
+  - id: 57
+    split: dev
+    text: "New customer Manjunath Provisions, ph 6595647764, email manju.prov@example.com"
+    pii:
+      - {type: mobile, value: "6595647764"}
+      - {type: email, value: "manju.prov@example.com"}
+  - id: 58
+    split: dev
+    text: "KYC set: PAN BQRPS6612K, Aadhaar 0465 3780 0274"
+    pii:
+      - {type: pan, value: "BQRPS6612K"}
+      - {type: aadhaar, value: "0465 3780 0274"}
+  - id: 59
+    split: test
+    text: "Aadhaar 060715421392, mobile +91 9845012376, PAN CKLPD4410P"
+    pii:
+      - {type: aadhaar, value: "060715421392"}
+      - {type: mobile, value: "+91 9845012376"}
+      - {type: pan, value: "CKLPD4410P"}
+  - id: 60
+    split: dev
+    text: "Ledger note: paid by deepika.n@example.com, contact 7019283746"
+    pii:
+      - {type: email, value: "deepika.n@example.com"}
+      - {type: mobile, value: "7019283746"}
+  - id: 61
+    split: dev
+    text: "Customer 48 (Aadhaar 048111214379) changed phone to 8105564321"
+    pii:
+      - {type: aadhaar, value: "048111214379"}
+      - {type: mobile, value: "8105564321"}
+  - id: 62
+    split: dev
+    text: "PAN AFNPV2231J; e-mail vasu.agencies@example.com"
+    pii:
+      - {type: pan, value: "AFNPV2231J"}
+      - {type: email, value: "vasu.agencies@example.com"}
+  - id: 63
+    split: test
+    text: "Order ORD-2026-000123 shipped on 2026-12-01."
+    pii: []
+  - id: 64
+    split: dev
+    text: "Invoice INV-2026-00451 is due on 2026-12-31."
+    pii: []
+  - id: 65
+    split: dev
+    text: "GSTIN 29ABCPK1234F1Z5"
+    pii: []
+  - id: 66
+    split: test
+    text: "GST no. 29AAKFV3390L1ZQ for Vinayaka Agencies"
+    pii: []
+  - id: 67
+    split: dev
+    text: "PIN code 570001, Mysuru"
+    pii: []
+  - id: 68
+    split: dev
+    text: "Deliver to Mandya 571401 by Friday."
+    pii: []
+  - id: 69
+    split: test
+    text: "Total Rs 1,23,456.00 including GST"
+    pii: []
+  - id: 70
+    split: dev
+    text: "Amount 123456789012 paise"
+    pii: []
+  - id: 71
+    split: dev
+    text: "UPI ref 058091134229"
+    pii: []
+  - id: 72
+    split: dev
+    text: "UPI ref 041228426586"
+    pii: []
+  - id: 73
+    split: test
+    text: "NEFT UTR 781634212089 credited"
+    pii: []
+  - id: 74
+    split: dev
+    text: "Bank txn id 871631381626"
+    pii: []
+  - id: 75
+    split: dev
+    text: "Landline 0821-2345678"
+    pii: []
+  - id: 76
+    split: test
+    text: "Call the office at 0821 2412345."
+    pii: []
+  - id: 77
+    split: dev
+    text: "Courier AWB 7834561290 picked up"
+    pii: []
+  - id: 78
+    split: dev
+    text: "Tracking no. 9123456780 (Blue Dart)"
+    pii: []
+  - id: 79
+    split: test
+    text: "SKU MYS-042 is out of stock"
+    pii: []
+  - id: 80
+    split: dev
+    text: "Vehicle KA-09-MA-1234 will deliver."
+    pii: []
+  - id: 81
+    split: dev
+    text: "IFSC SBIN0040123, A/c 30123456789"
+    pii: []
+  - id: 82
+    split: dev
+    text: "Account number 52109876543210"
+    pii: []
+  - id: 83
+    split: test
+    text: "Product barcode 8901234567890"
+    pii: []
+  - id: 84
+    split: dev
+    text: "Batch 2026-12-13-0007"
+    pii: []
+  - id: 85
+    split: dev
+    text: "Order 1042 for 25 units at Rs 450 each"
+    pii: []
+  - id: 86
+    split: test
+    text: "Customer has no phone or email on file."
+    pii: []
+  - id: 87
+    split: dev
+    text: "Meet at 10:30, room 4, floor 2"
+    pii: []
+  - id: 88
+    split: dev
+    text: "Invoice total 98,765.43"
+    pii: []
+  - id: 89
+    split: test
+    text: "Year-end stock count: 9876 units"
+    pii: []
+  - id: 90
+    split: dev
+    text: "Ref INV/2026/00451 and ORD/2026/000123"
+    pii: []
+  - id: 91
+    split: dev
+    text: "ABCDE1234F is the sample PAN printed in the form instructions"
+    pii: []
+  - id: 92
+    split: dev
+    text: "Promo code SAVE20251225"
+    pii: []
+  - id: 93
+    split: test
+    text: "Follow @mysuru_traders for offers"
+    pii: []
+  - id: 94
+    split: dev
+    text: "The domain example.com is reserved for documentation"
+    pii: []
+  - id: 95
+    split: dev
+    text: "Order ids 100234567890 and 100234567891"
+    pii: []
+  - id: 96
+    split: test
+    text: "Pincode 560001 Bengaluru, extension 2345"
+    pii: []
+  - id: 97
+    split: dev
+    text: "Date 13-12-2026, time 18:45:00"
+    pii: []
+  - id: 98
+    split: dev
+    text: "Stock code 6000-12345"
+    pii: []
+  - id: 99
+    split: test
+    text: "Credit limit 7,50,000"
+    pii: []
+  - id: 100
+    split: dev
+    text: "GSTIN 29AACCS7712D1Z1 (Sri Sai Enterprises)"
+    pii: []

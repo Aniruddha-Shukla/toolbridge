@@ -11,6 +11,11 @@
 # Roles that may approve or reject pending writes. Nobody may approve their own request.
 approver_roles: [admin]
 
+# Roles that see personal data (Aadhaar, PAN, mobile, email) unmasked in tool results and
+# approval previews. Everyone else gets masked values such as "XXXX XXXX 8901" (ADR 0010).
+# The audit log is masked for everyone. Use [] to mask for every role.
+unmasked_pii_roles: [admin]
+
 rules:
   # viewer: read-only.
   - role: viewer
