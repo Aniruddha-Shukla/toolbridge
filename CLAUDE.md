@@ -30,7 +30,7 @@ tests/             pytest tests, mirroring the folders above (tests/gateway/, te
 
 ## Current status
 
-See `docs/BUILD_PLAN.md` for the phase we are in and its acceptance checks, and read the
+See `docs/BUILD_PLAN.md` for the phase we are in, `docs/PHASE_PROMPTS.md` for each phase's prompt, and its acceptance checks, and read the
 last entry of `docs/BUILD_LOG.md` before starting work. Commands below become usable from
 Phase 1 (pyproject.toml, docker-compose.yml) and Phase 3 (the gateway) onward.
 
@@ -44,8 +44,8 @@ cp .env.example .env                 # then fill in local values; .env is git-ig
 docker compose up -d                 # start Postgres 16; wait for "healthy" in docker compose ps
 uv sync                              # install dependencies (including dev tools) into .venv
 uv run python -m demo_db.seed        # create schema and load fake data (Phase 1)
-uv run python -m generator.postgres  # regenerate tools/registry.json (Phase 2)
-uv run uvicorn gateway.app:app --host 127.0.0.1 --port 8000   # run the gateway (Phase 3)
+uv run python -m generator.generate  # regenerate tools/registry.json (--check: is it current?)
+uv run uvicorn gateway.main:app --host 127.0.0.1 --port 8000   # run the gateway (Phase 3)
 ```
 
 ```bash

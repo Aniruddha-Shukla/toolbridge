@@ -1,6 +1,6 @@
 # ToolBridge architecture
 
-> Status: **Phase 1 built** (demo database, compose, seed). Everything else is planned;
+> Status: **Phases 1-2 built** (demo database; generator -> `tools/registry.json`). Everything else is planned;
 > the table at the bottom shows which phase creates each module. Update this file whenever
 > a module is added, moved or renamed.
 
@@ -30,7 +30,7 @@ need to write anywhere there.
 
 ```mermaid
 flowchart TD
-    A["AI agent / MCP client<br/>(e.g. Claude Code)"] -->|"POST /mcp<br/>header: Authorization: Bearer API-key"| B["FastAPI app<br/>gateway/app.py"]
+    A["AI agent / MCP client<br/>(e.g. Claude Code)"] -->|"POST /mcp<br/>header: Authorization: Bearer API-key"| B["FastAPI app<br/>gateway/main.py"]
     B --> C["MCP server, Streamable HTTP<br/>gateway/mcp_server.py"]
     C --> P["Pipeline<br/>gateway/pipeline.py"]
 
@@ -75,7 +75,7 @@ sequenceDiagram
     participant Approver as Approver (role: manager)
     participant Target as customer_demo
 
-    Agent->>GW: call update_order_status(id=42, status="shipped")
+    Agent->>GW: call update_orders(id=42, status="shipped")
     GW->>Target: SELECT the rows the write would touch (read-only)
     GW->>DB: INSERT approvals (status=pending, preview, args)
     GW-->>Agent: pending, approval_id=7, preview
@@ -95,12 +95,15 @@ sequenceDiagram
 | Fake data seed (Faker `en_IN`, fixed seed, resets first) | `demo_db/seed.py` | developer, `tests/demo_db` | 1 |
 | Connections to the demo databases from `.env` | `demo_db/db.py` | `demo_db/seed.py`, `tests/demo_db` | 1 |
 | Verhoeff check digit (last digit of Aadhaar) | `demo_db/verhoeff.py` | `demo_db/seed.py` (maybe `gateway/pii.py` in 5) | 1 |
-| Postgres -> tool definitions | `generator/postgres.py` | developer (CLI) | 2 |
-| Registry format (JSON Schema) | `tools/registry.schema.json` | generator, gateway on load | 2 |
+| Read schema (tables, columns, indexes, enums) | `generator/sql_introspect.py` | `generator/generate.py` | 2 |
+| Tables -> tool definitions (search rules, descriptions) | `generator/tool_builder.py` | `generator/generate.py` | 2 |
+| Write tables, PII columns, wording, examples | `generator/config.yaml` | `generator/generate.py` | 2 |
+| Generator CLI (`--check` for stale registry) | `generator/generate.py` | developer, `tests/generator` | 2 |
+| Registry format (JSON Schema) | `generator/registry_schema.json` | generator, gateway on load | 2 |
 | Generated tool definitions | `tools/registry.json` | gateway on startup | 2 |
-| Load and validate the registry | `gateway/registry.py` | `gateway/app.py` | 3 |
-| FastAPI app, health check, mount MCP | `gateway/app.py` | uvicorn | 3 |
-| MCP server (only file that imports the MCP SDK) | `gateway/mcp_server.py` | `gateway/app.py` | 3 |
+| Load and validate the registry | `gateway/registry.py` | `gateway/main.py` | 3 |
+| FastAPI app, health check, mount MCP | `gateway/main.py` | uvicorn | 3 |
+| MCP server (only file that imports the MCP SDK) | `gateway/mcp_server.py` | `gateway/main.py` | 3 |
 | The call pipeline (steps 1-6 in order) | `gateway/pipeline.py` | `gateway/mcp_server.py` | 3 (grows in 4, 5) |
 | Postgres connector (parameterised SQL) | `connectors/postgres.py` | `gateway/pipeline.py`, approvals | 3 |
 | Settings from `.env` | `gateway/settings.py` | everything in `gateway/` | 3 |
@@ -109,12 +112,12 @@ sequenceDiagram
 | Approvals and dry-run previews | `gateway/approvals.py` | `gateway/pipeline.py`, approval endpoint | 4 |
 | Audit log writer | `gateway/audit.py` | `gateway/pipeline.py` (in `finally`) | 4 |
 | Gateway DB tables (`audit_log`, `approvals`) | `gateway/db.py` | audit, approvals | 4 |
-| PII detection and masking (Presidio) | `gateway/pii.py` | `gateway/pipeline.py`, `gateway/audit.py` | 5 |
-| PII precision/recall dataset and scorer | `evals/pii/` | developer, CI | 5 |
-| Tool-selection tasks | `evals/tasks.yaml` | `evals/run.py` | 6 |
-| Eval runner and description rewriter | `evals/run.py`, `evals/rewrite.py` | developer (CLI) | 6 |
-| OpenAPI -> tool definitions | `generator/openapi.py` | developer (CLI) | 7 |
-| HTTP connector (ERPNext) | `connectors/http.py` | `gateway/pipeline.py` | 7 |
+| PII detection and masking (Presidio) | `gateway/pii/` | `gateway/pipeline.py`, `gateway/audit.py` | 5 |
+| PII precision/recall cases and scorer | `evals/pii_cases.yaml`, `evals/results/pii.json` | developer, CI | 5 |
+| Tool-selection tasks (35 dev / 15 held-out) | `evals/tasks.yaml` | `evals/run_evals.py` | 6 |
+| Eval runner and description rewriter | `evals/run_evals.py`, `generator/describe_tools.py` | developer (CLI) | 6 |
+| OpenAPI -> tool definitions | `generator/openapi_parser.py` | developer (CLI) | 7 |
+| ERPNext connector and its OpenAPI spec | `connectors/erpnext/` | `gateway/pipeline.py` | 7 |
 | Admin UI (approvals queue, audit viewer) | `gateway/admin/` | browser | 8 |
 | Tests | `tests/<area>/test_*.py` | pytest | every phase |
 

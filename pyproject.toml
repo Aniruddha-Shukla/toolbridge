@@ -6,8 +6,11 @@ readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "faker>=40.69.0",
+    "jsonschema>=4.26.0",
     "psycopg[binary]>=3.3.10",
     "python-dotenv>=1.2.4",
+    "pyyaml>=6.0.4",
+    "sqlalchemy>=2.1.10",
 ]
 
 # No [build-system]: ToolBridge is run from the repo (`uv run python -m ...`), not

@@ -105,3 +105,39 @@ Append one entry per session: date, what changed, how it was verified, open issu
 - PAN and phone values are random, not guaranteed unreal (ADR 0003).
 - Seeding takes about 5 s (one INSERT per customer and order, for clarity). Fine at this size.
 - Mermaid diagrams still not checked in a renderer.
+
+---
+
+## 2026-12-13: Phase 2, generator (Postgres schema -> tools/registry.json)
+
+**What changed**
+- Dependencies: `sqlalchemy` 2.1.10 (schema inspector), `pyyaml` 6.0.4 (`generator/config.yaml`),
+  `jsonschema` 4.26.0 (validate the registry and every input schema).
+- `generator/sql_introspect.py` reads the schema as `tb_reader` into `TableInfo`/`ColumnInfo`
+  dataclasses, including enum values parsed from `CHECK (status IN (...))` constraints.
+- `generator/tool_builder.py` builds 14 tools: `get_<table>_by_id` and `search_<table>` for
+  all 5 tables, plus `create_`/`update_` for customers and orders (build-kit Phase 2).
+  Searchable-column rules in ADR 0004.
+- `generator/config.yaml`, `generator/generate.py` (CLI with `--check`),
+  `generator/registry_schema.json`, generated `tools/registry.json` (ADR 0005).
+- `tests/conftest.py` now holds the shared `seed_counts` fixture (moved from tests/demo_db).
+- Docs switched to the build-kit file names (`docs/PHASE_PROMPTS.md`): `gateway/main.py`,
+  `generator/sql_introspect.py`, `gateway/pii/`, `evals/run_evals.py`, etc.
+
+**How it was verified**
+- `uv run python -m generator.generate` -> "Wrote 14 tools"; `--check` -> up to date.
+- `uv run pytest`: 90 passed (46 Phase 1 + 44 Phase 2). Phase 2 tests: registry validates
+  against the schema; every table got both read tools; only customers/orders have write
+  tools; generating twice gives identical text; committed file is current; every input
+  schema is valid and closed, `limit` <= 50; PII columns are never filters; every
+  description has an example call; unit tests for each searchable-column rule, type
+  mapping, enum parsing and config typos.
+- `uv run ruff check .` and `uv run ruff format --check .`: clean.
+
+**Open issues**
+- `tb_writer` may INSERT/UPDATE orders, order_items and invoices, but the build kit's
+  write tools are for **customers** and orders. Phase 4 must grant INSERT/UPDATE on
+  customers to `tb_writer` (and update `tests/demo_db/test_roles.py`).
+- Descriptions are template text. Phase 6 measures and rewrites them, into an overrides
+  file so `generate` doesn't overwrite them.
+- Q3 (PII and latency targets) still open; recommended values apply.

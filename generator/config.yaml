@@ -1,0 +1,61 @@
+# Facts about the demo customer system that its schema cannot tell the generator.
+# Read by generator/generate.py and passed to generator/tool_builder.py.
+# A table or column named here that does not exist in the database is an error.
+
+system: demo
+database: customer_demo
+
+# Tables that also get create_ and update_ tools (build kit, Phase 2). Others are read-only.
+# There are no delete tools at all.
+write_tables: [customers, orders]
+
+# Personal data. These columns are still returned by reads (and masked in Phase 5), but
+# they are never search filters, so an agent cannot look someone up by Aadhaar or phone.
+pii_columns:
+  customers: [phone, email, pan, aadhaar]
+
+default_search_limit: 20
+max_search_limit: 50
+
+# Words used in tool descriptions, and example calls. Example values are made up and
+# match the demo data's formats (the Aadhaar starts with 0, so it can never be real).
+tables:
+  customers:
+    noun: customer
+    plural: customers
+    about: shops in and around Mysuru that buy from the distributor (name, contact, city, PIN code)
+    example_search: {city: Mandya}
+    example_create:
+      business_name: Kaveri Stores
+      contact_name: Ravi Kumar
+      phone: "+919000000001"
+      email: kaveri.stores@example.com
+      pan: ABCPK1234F
+      aadhaar: "012345678901"
+      address_line: 12 Temple Road
+      city: Mandya
+      pin_code: "571401"
+      customer_since: "2026-12-01"
+    example_update: {id: 12, city: Hunsur}
+  products:
+    noun: product
+    plural: products
+    about: groceries the distributor sells, with SKU, category, price in rupees and stock
+    example_search: {category: Pulses}
+  orders:
+    noun: order
+    plural: orders
+    about: orders placed by customers, with date and status
+    example_search: {customer_id: 12, status: delivered}
+    example_create: {customer_id: 12, order_date: "2026-12-01", status: pending}
+    example_update: {id: 345, status: shipped}
+  order_items:
+    noun: order item
+    plural: order items
+    about: the product lines of each order (product, quantity, unit price, line total)
+    example_search: {order_id: 345}
+  invoices:
+    noun: invoice
+    plural: invoices
+    about: invoices for delivered orders, with amount, due date and paid/unpaid status
+    example_search: {status: unpaid, due_date_to: "2026-11-30"}
