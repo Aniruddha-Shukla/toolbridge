@@ -12,6 +12,7 @@ from demo_db import seed as seed_module
 from demo_db.db import CUSTOMER_DB, GATEWAY_DB, connect_as_admin, require_env
 from gateway.auth import Caller, save_new_key
 from gateway.db import make_engine, set_up
+from gateway.pii.masking import PiiMasker
 from gateway.settings import load_settings
 from gateway.wiring import build_gateway
 
@@ -29,6 +30,12 @@ TEST_USERS = {
 def callers() -> dict[str, Caller]:
     """{name: Caller} for the test users, e.g. callers["sam"] is the sales user."""
     return {name: Caller(name, role) for name, role in TEST_USERS.items()}
+
+
+@pytest.fixture(scope="session")
+def masker() -> PiiMasker:
+    """The Presidio-based masker on its own (needs no database)."""
+    return PiiMasker()
 
 
 @pytest.fixture(scope="session")
