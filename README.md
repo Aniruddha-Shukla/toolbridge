@@ -42,6 +42,28 @@ TOOLBRIDGE_API_KEY=<admin key> uv run python -m gateway.approvals list
 TOOLBRIDGE_API_KEY=<admin key> uv run python -m gateway.approvals approve <id>
 ```
 
+## Evaluation results
+
+**PII detection** (`uv run python -m evals.score_pii`, 100 labelled strings, 38 with no
+PII; [ADR 0010](docs/decisions/0010-pii-masking-with-presidio.md)):
+
+| Type | Precision | Recall |
+|---|---|---|
+| Aadhaar | 0.952 | 1.000 |
+| PAN | 1.000 | 1.000 |
+| Indian mobile | 0.923 | 0.960 |
+| Email | 1.000 | 1.000 |
+
+**Tool selection** (`uv run python -m evals.run_evals`, 50 requests in English, Hinglish
+and Kanglish; [ADR 0011](docs/decisions/0011-tool-selection-evals.md)): not run yet. It
+needs a Gemini API key in `.env`. Scores before and after the description rewrite go
+here, with held-out (15 tasks) reported separately from dev (35 tasks).
+
+| Descriptions | Dev tool | Dev args | Held-out tool | Held-out args |
+|---|---|---|---|---|
+| Generated (before) | - | - | - | - |
+| Rewritten from dev failures (after) | - | - | - | - |
+
 ## Repository layout
 
 | Folder | What it holds |
@@ -52,6 +74,6 @@ TOOLBRIDGE_API_KEY=<admin key> uv run python -m gateway.approvals approve <id>
 | `config/` | `users.yaml` (API key hashes -> user, role), `policies.yaml` (default-deny rules) |
 | `tools/` | The generated `registry.json` |
 | `connectors/` | Code that talks to target systems (Postgres) |
-| `evals/` | Labelled PII cases and their scorer (`uv run python -m evals.score_pii`) |
+| `evals/` | Labelled PII cases and their scorer; tool-selection tasks and the Gemini eval runner |
 | `docs/` | Architecture, build plan, build log and design decisions (ADRs) |
 | `tests/` | pytest tests, one folder per area |

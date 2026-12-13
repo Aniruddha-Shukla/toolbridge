@@ -130,8 +130,11 @@ sequenceDiagram
 | PII recognizers: Aadhaar, PAN, Indian mobile, email | `gateway/pii/recognizers.py` | `gateway/pii/masking.py` | 5 |
 | PII masking with hints (`PiiMasker`) | `gateway/pii/masking.py` | pipeline (step 5), audit, approvals CLI, `evals/score_pii.py` | 5 |
 | PII precision/recall cases and scorer | `evals/pii_cases.yaml`, `evals/score_pii.py` -> `evals/results/pii.json` | developer (`python -m evals.score_pii`) | 5 |
-| Tool-selection tasks (35 dev / 15 held-out) | `evals/tasks.yaml` | `evals/run_evals.py` | 6 |
-| Eval runner and description rewriter | `evals/run_evals.py`, `generator/describe_tools.py` | developer (CLI) | 6 |
+| Tool-selection tasks (35 dev / 15 held-out; English, Hinglish, Kanglish) | `evals/tasks.yaml` | `evals/run_evals.py` | 6 |
+| Gemini client (only file importing `google-genai`; call limit) | `evals/gemini.py` | `evals/run_evals.py`, `generator/describe_tools.py` | 6 |
+| Tool-selection eval runner -> `evals/results/<name>.json` | `evals/run_evals.py` | developer (`python -m evals.run_evals`) | 6 |
+| Description rewriter (dev failures only) | `generator/describe_tools.py` | developer (`python -m generator.describe_tools`) | 6 |
+| Reviewed description overrides | `generator/description_overrides.yaml` | `generator/generate.py` | 6 |
 | OpenAPI -> tool definitions | `generator/openapi_parser.py` | developer (CLI) | 7 |
 | ERPNext connector and its OpenAPI spec | `connectors/erpnext/` | `gateway/pipeline.py` | 7 |
 | Admin UI (approvals queue, audit viewer) | `gateway/admin/` | browser | 8 |
