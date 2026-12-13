@@ -69,7 +69,7 @@ walks through them, and every design choice has a short decision record in
 Needs [uv](https://docs.astral.sh/uv/) and Docker.
 
 ```bash
-cp .env.example .env                 # then replace every "change-me" password
+cp .env.example .env                 # then set POSTGRES_ADMIN_PASSWORD and the three TB_* passwords
 docker compose up -d                 # Postgres 16; wait until `docker compose ps` says healthy
 uv sync                              # Python 3.12 + dependencies into .venv
 uv run python -m demo_db.seed        # create tables and load fake data (safe to re-run)
