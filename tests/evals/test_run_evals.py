@@ -41,7 +41,7 @@ def test_a_task_naming_an_unknown_argument_is_refused(tools, tmp_path):
     path = tmp_path / "tasks.yaml"
     path.write_text(
         "tasks:\n  - {id: 1, split: dev, language: english, request: x,"
-        " tool: search_orders, args: {colour: red}}\n"
+        " tool: demo_search_orders, args: {colour: red}}\n"
     )
     with pytest.raises(ValueError, match="no arguments"):
         load_tasks(tools, path)
@@ -72,7 +72,7 @@ def test_perfect_answers_score_one_everywhere(fake_client, tasks, tools):
 def test_dev_and_held_out_are_scored_separately(fake_client, tasks, tools):
     answers = perfect_answers(tasks)
     held_out = [task for task in tasks if task["split"] == "held_out"]
-    answers[held_out[0]["request"]] = ("search_products", {})  # wrong tool
+    answers[held_out[0]["request"]] = ("demo_search_products", {})  # wrong tool
     answers[held_out[1]["request"]] = (held_out[1]["tool"], {})  # right tool, no args
     report = evaluate(Gemini(fake_client(answers), "m", 50), tasks, tools, repeats=1)
     scores = report["scores"]

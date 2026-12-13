@@ -106,21 +106,21 @@ def test_each_role_sees_only_the_tools_it_may_call(gateway_url, test_keys):
     sales = list_tool_names(gateway_url, test_keys["sam"])
     admin = list_tool_names(gateway_url, test_keys["ada"])
     assert len(viewer) == 10 and not any(n.startswith(("create_", "update_")) for n in viewer)
-    assert len(sales) == 13 and "update_customers" not in sales
+    assert len(sales) == 13 and "demo_update_customers" not in sales
     assert len(admin) == 14
     assert list_tool_names(gateway_url, test_keys["ivy"]) == set()
 
 
 def test_viewer_reads_through_the_gateway(gateway_url, test_keys):
-    result = call_tool(gateway_url, test_keys["vera"], "search_customers", {"city": "Mandya"})
+    result = call_tool(gateway_url, test_keys["vera"], "demo_search_customers", {"city": "Mandya"})
     assert not result.is_error
     assert all(row["city"] == "Mandya" for row in result.structured_content["rows"])
 
 
 def test_results_over_mcp_are_masked_for_a_viewer_and_not_for_an_admin(gateway_url, test_keys):
     """Step 5 over the real transport: what leaves the gateway (structured and text content)."""
-    as_viewer = call_tool(gateway_url, test_keys["vera"], "get_customers_by_id", {"id": 1})
-    as_admin = call_tool(gateway_url, test_keys["ada"], "get_customers_by_id", {"id": 1})
+    as_viewer = call_tool(gateway_url, test_keys["vera"], "demo_get_customers_by_id", {"id": 1})
+    as_admin = call_tool(gateway_url, test_keys["ada"], "demo_get_customers_by_id", {"id": 1})
     raw_aadhaar = as_admin.structured_content["rows"][0]["aadhaar"]
     assert raw_aadhaar.isdigit() and len(raw_aadhaar) == 12
     assert as_viewer.structured_content["rows"][0]["aadhaar"] == "XXXX XXXX " + raw_aadhaar[-4:]
@@ -132,17 +132,17 @@ def test_viewer_is_denied_create_orders_and_the_denial_is_logged(
 ):
     """The build kit's Phase 4 acceptance test, end to end over MCP."""
     new_order = {"customer_id": 1, "order_date": "2026-12-12", "status": "pending"}
-    result = call_tool(gateway_url, test_keys["vera"], "create_orders", new_order)
+    result = call_tool(gateway_url, test_keys["vera"], "demo_create_orders", new_order)
 
     assert result.is_error
-    assert "may not call create_orders" in result.content[0].text
+    assert "may not call demo_create_orders" in result.content[0].text
     rows = audit_rows()
     assert len(rows) == 1
     denial = rows[0]
     assert (denial["user_name"], denial["role"], denial["tool"]) == (
         "vera",
         "viewer",
-        "create_orders",
+        "demo_create_orders",
     )
     assert (denial["decision"], denial["status"], denial["access"]) == (
         "denied",
@@ -153,7 +153,7 @@ def test_viewer_is_denied_create_orders_and_the_denial_is_logged(
 
 def test_sales_write_comes_back_pending(gateway_url, test_keys, clean_gateway_db):
     result = call_tool(
-        gateway_url, test_keys["sam"], "update_orders", {"id": 3, "status": "shipped"}
+        gateway_url, test_keys["sam"], "demo_update_orders", {"id": 3, "status": "shipped"}
     )
     assert not result.is_error
     assert result.structured_content["status"] == "pending_approval"
@@ -161,16 +161,16 @@ def test_sales_write_comes_back_pending(gateway_url, test_keys, clean_gateway_db
 
 
 def test_errors_come_back_as_tool_errors_not_crashes(gateway_url, test_keys):
-    result = call_tool(gateway_url, test_keys["vera"], "get_orders_by_id", {"id": "seven"})
+    result = call_tool(gateway_url, test_keys["vera"], "demo_get_orders_by_id", {"id": "seven"})
     assert result.is_error
     assert "Invalid arguments" in result.content[0].text
 
 
 def test_api_keys_are_never_stored_by_the_gateway(gateway_url, test_keys, clean_gateway_db):
     """No-passthrough: after calls of every kind, no key appears in any gateway table."""
-    call_tool(gateway_url, test_keys["vera"], "search_products", {"limit": 1})
-    call_tool(gateway_url, test_keys["vera"], "create_orders", {})
-    call_tool(gateway_url, test_keys["sam"], "update_orders", {"id": 3, "status": "shipped"})
+    call_tool(gateway_url, test_keys["vera"], "demo_search_products", {"limit": 1})
+    call_tool(gateway_url, test_keys["vera"], "demo_create_orders", {})
+    call_tool(gateway_url, test_keys["sam"], "demo_update_orders", {"id": 3, "status": "shipped"})
     httpx.post(f"{gateway_url}/mcp", json={}, headers={"Authorization": "Bearer tb_guess"})
 
     with connect_as_admin(GATEWAY_DB) as conn:

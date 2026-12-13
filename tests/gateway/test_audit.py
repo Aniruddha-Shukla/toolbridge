@@ -31,34 +31,34 @@ def test_every_kind_of_call_writes_exactly_one_row(gw, callers, audit_rows, monk
     sam, ada, abe, vera = callers["sam"], callers["ada"], callers["abe"], callers["vera"]
     new_order = {"customer_id": 1, "order_date": "2026-12-12", "status": "pending"}
 
-    call(gw, vera, "search_products", {"limit": 2})  # 1 ok read
-    call(gw, vera, "create_orders", new_order)  # 2 denied by policy
+    call(gw, vera, "demo_search_products", {"limit": 2})  # 1 ok read
+    call(gw, vera, "demo_create_orders", new_order)  # 2 denied by policy
     call(gw, vera, "drop_everything", {})  # 3 unknown tool
-    call(gw, vera, "get_orders_by_id", {"id": "x"})  # 4 invalid arguments
-    first = call(gw, sam, "create_orders", new_order)["approval_id"]  # 5 pending
-    second = call(gw, sam, "create_orders", new_order)["approval_id"]  # 6 pending
+    call(gw, vera, "demo_get_orders_by_id", {"id": "x"})  # 4 invalid arguments
+    first = call(gw, sam, "demo_create_orders", new_order)["approval_id"]  # 5 pending
+    second = call(gw, sam, "demo_create_orders", new_order)["approval_id"]  # 6 pending
     gw.approvals.approve(ada, first)  # 7 approved and executed
     gw.approvals.reject(abe, second)  # 8 rejected
     with pytest.raises(ApprovalError):
         gw.approvals.approve(sam, second)  # 9 refused approval
-    monkeypatch.setattr(gw.reader, "run_read", explode)
+    monkeypatch.setattr(gw.readers["demo"], "run_read", explode)
     with pytest.raises(RuntimeError):
-        gw.pipeline.run_call(vera, "search_products", {})  # 10 crash inside execution
+        gw.pipeline.run_call(vera, "demo_search_products", {})  # 10 crash inside execution
 
     rows = audit_rows()
     assert len(rows) == 10
     outcomes = [(row["tool"], row["decision"], row["status"]) for row in rows]
     assert outcomes == [
-        ("search_products", "allowed", "ok"),
-        ("create_orders", "denied", "refused"),
+        ("demo_search_products", "allowed", "ok"),
+        ("demo_create_orders", "denied", "refused"),
         ("drop_everything", "denied", "refused"),
-        ("get_orders_by_id", "allowed", "error"),
-        ("create_orders", "pending_approval", "ok"),
-        ("create_orders", "pending_approval", "ok"),
-        ("create_orders", "approved", "ok"),
-        ("create_orders", "rejected", "ok"),
-        ("create_orders", "denied", "refused"),
-        ("search_products", "allowed", "error"),
+        ("demo_get_orders_by_id", "allowed", "error"),
+        ("demo_create_orders", "pending_approval", "ok"),
+        ("demo_create_orders", "pending_approval", "ok"),
+        ("demo_create_orders", "approved", "ok"),
+        ("demo_create_orders", "rejected", "ok"),
+        ("demo_create_orders", "denied", "refused"),
+        ("demo_search_products", "allowed", "error"),
     ]
     assert [row["user_name"] for row in rows] == [
         "vera", "vera", "vera", "vera", "sam", "sam", "ada", "abe", "sam", "vera"
@@ -85,7 +85,7 @@ def test_arguments_are_redacted_in_the_audit_log(gw, callers, audit_rows):
         "pin_code": "571401",
         "customer_since": "2026-12-01",
     }
-    result = gw.pipeline.run_call(callers["sam"], "create_customers", new_customer)
+    result = gw.pipeline.run_call(callers["sam"], "demo_create_customers", new_customer)
 
     stored = audit_rows()[0]["arguments"]
     for name in ["phone", "email", "pan", "aadhaar"]:
@@ -146,4 +146,4 @@ def test_a_call_that_cannot_be_audited_fails(gw, callers, monkeypatch):
 
     monkeypatch.setattr(gw.audit, "write", broken_write)
     with pytest.raises(RuntimeError, match="audit database unreachable"):
-        gw.pipeline.run_call(callers["vera"], "search_products", {"limit": 1})
+        gw.pipeline.run_call(callers["vera"], "demo_search_products", {"limit": 1})

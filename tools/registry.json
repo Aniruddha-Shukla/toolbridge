@@ -1,14 +1,21 @@
 {
-  "registry_version": 1,
-  "source": {
-    "system": "demo",
-    "kind": "postgres",
-    "database": "customer_demo"
+  "registry_version": 2,
+  "systems": {
+    "demo": {
+      "kind": "postgres",
+      "database": "customer_demo"
+    },
+    "erpnext": {
+      "kind": "openapi",
+      "spec": "connectors/erpnext/openapi.yaml",
+      "api_version": "v16.63.0"
+    }
   },
   "tools": [
     {
-      "name": "get_customers_by_id",
-      "description": "Fetch complete details for a single customer by their ID. Returns id, business_name, contact_name, phone, email, pan, aadhaar, address_line, city, pin_code, and customer_since. Use this only when you need the full profile of a customer whose ID you already know (for example, from a search_customers result). Do not use this tool to find related records like orders, invoices, or items belonging to that customer—instead, use search_orders with the customer_id filter. If you do not know the customer's ID, use search_customers first. Example call: get_customers_by_id({\"id\": 42})",
+      "name": "demo_get_customers_by_id",
+      "system": "demo",
+      "description": "Fetch complete details for a single customer by their ID. Returns id, business_name, contact_name, phone, email, pan, aadhaar, address_line, city, pin_code, and customer_since. Use this only when you need the full profile of a customer whose ID you already know (for example, from a demo_search_customers result). Do not use this tool to find related records like orders, invoices, or items belonging to that customer—instead, use demo_search_orders with the customer_id filter. If you do not know the customer's ID, use demo_search_customers first. Example call: demo_get_customers_by_id({\"id\": 42})",
       "write": false,
       "input_schema": {
         "type": "object",
@@ -45,8 +52,9 @@
       }
     },
     {
-      "name": "search_customers",
-      "description": "Search shops in and around Mysuru that buy from the distributor (name, contact, city, PIN code). Returns up to `limit` customers (default 20, at most 50), ordered by id, each with: id, business_name, contact_name, phone, email, pan, aadhaar, address_line, city, pin_code, customer_since. Use this to find customers when you don't know the id. Every filter is optional and they are combined with AND; text filters are case-insensitive partial matches. Filters: business_name, contact_name, address_line, city, pin_code, customer_since_from, customer_since_to. Example call: search_customers({\"city\": \"Mandya\"})",
+      "name": "demo_search_customers",
+      "system": "demo",
+      "description": "Search shops in and around Mysuru that buy from the distributor (name, contact, city, PIN code). Returns up to `limit` customers (default 20, at most 50), ordered by id, each with: id, business_name, contact_name, phone, email, pan, aadhaar, address_line, city, pin_code, customer_since. Use this to find customers when you don't know the id. Every filter is optional and they are combined with AND; text filters are case-insensitive partial matches. Filters: business_name, contact_name, address_line, city, pin_code, customer_since_from, customer_since_to. Example call: demo_search_customers({\"city\": \"Mandya\"})",
       "write": false,
       "input_schema": {
         "type": "object",
@@ -156,8 +164,9 @@
       }
     },
     {
-      "name": "create_customers",
-      "description": "Create a new customer (shops in and around Mysuru that buy from the distributor (name, contact, city, PIN code)). This is a write: it does not run straight away. The gateway saves it as a pending request with a preview, and a person must approve it first. Required fields: business_name, contact_name, phone, email, pan, aadhaar, address_line, city, pin_code, customer_since. Example call: create_customers({\"business_name\": \"Kaveri Stores\", \"contact_name\": \"Ravi Kumar\", \"phone\": \"+919000000001\", \"email\": \"kaveri.stores@example.com\", \"pan\": \"ABCPK1234F\", \"aadhaar\": \"012345678901\", \"address_line\": \"12 Temple Road\", \"city\": \"Mandya\", \"pin_code\": \"571401\", \"customer_since\": \"2026-12-01\"})",
+      "name": "demo_create_customers",
+      "system": "demo",
+      "description": "Create a new customer (shops in and around Mysuru that buy from the distributor (name, contact, city, PIN code)). This is a write: it does not run straight away. The gateway saves it as a pending request with a preview, and a person must approve it first. Required fields: business_name, contact_name, phone, email, pan, aadhaar, address_line, city, pin_code, customer_since. Example call: demo_create_customers({\"business_name\": \"Kaveri Stores\", \"contact_name\": \"Ravi Kumar\", \"phone\": \"+919000000001\", \"email\": \"kaveri.stores@example.com\", \"pan\": \"ABCPK1234F\", \"aadhaar\": \"012345678901\", \"address_line\": \"12 Temple Road\", \"city\": \"Mandya\", \"pin_code\": \"571401\", \"customer_since\": \"2026-12-01\"})",
       "write": true,
       "input_schema": {
         "type": "object",
@@ -238,8 +247,9 @@
       }
     },
     {
-      "name": "update_customers",
-      "description": "Update fields of an existing customer by ID (shops in and around Mysuru that buy from the distributor). Only the provided fields are changed; the `id` is required along with at least one field to update. Do not confuse this with updating orders (use update_orders for orders). This is a write operation requiring human approval; the gateway saves it as a pending request with a preview of the change. Use this to modify customer details like business name, contact, phone, email, PAN, Aadhaar, address, city, PIN code, or customer since date. Example call: update_customers({\"id\": 7, \"phone\": \"+919000000001\"})",
+      "name": "demo_update_customers",
+      "system": "demo",
+      "description": "Update fields of an existing customer by ID (shops in and around Mysuru that buy from the distributor). Only the provided fields are changed; the `id` is required along with at least one field to update. Do not confuse this with updating orders (use demo_update_orders for orders). This is a write operation requiring human approval; the gateway saves it as a pending request with a preview of the change. Use this to modify customer details like business name, contact, phone, email, PAN, Aadhaar, address, city, PIN code, or customer since date. Example call: demo_update_customers({\"id\": 7, \"phone\": \"+919000000001\"})",
       "write": true,
       "input_schema": {
         "type": "object",
@@ -317,8 +327,9 @@
       }
     },
     {
-      "name": "get_invoices_by_id",
-      "description": "Get one invoice by its id. Returns every column: id, invoice_number, order_id, invoice_date, due_date, total_amount, status, paid_on. Use this when you already know the invoice's id, for example from a search_invoices result; if you don't know the id, use search_invoices. Example call: get_invoices_by_id({\"id\": 42})",
+      "name": "demo_get_invoices_by_id",
+      "system": "demo",
+      "description": "Get one invoice by its id. Returns every column: id, invoice_number, order_id, invoice_date, due_date, total_amount, status, paid_on. Use this when you already know the invoice's id, for example from a demo_search_invoices result; if you don't know the id, use demo_search_invoices. Example call: demo_get_invoices_by_id({\"id\": 42})",
       "write": false,
       "input_schema": {
         "type": "object",
@@ -352,8 +363,9 @@
       }
     },
     {
-      "name": "search_invoices",
-      "description": "Search invoices for delivered orders, with amount, due date and paid/unpaid status. Returns up to `limit` invoices (default 20, at most 50), ordered by id, each with: id, invoice_number, order_id, invoice_date, due_date, total_amount, status, paid_on. Use this to find invoices when you don't know the id. Every filter is optional and they are combined with AND; text filters are case-insensitive partial matches. Filters: invoice_number, order_id, invoice_date_from, invoice_date_to, due_date_from, due_date_to, status, paid_on_from, paid_on_to. Example call: search_invoices({\"status\": \"unpaid\", \"due_date_to\": \"2026-11-30\"})",
+      "name": "demo_search_invoices",
+      "system": "demo",
+      "description": "Search invoices for delivered orders, with amount, due date and paid/unpaid status. Returns up to `limit` invoices (default 20, at most 50), ordered by id, each with: id, invoice_number, order_id, invoice_date, due_date, total_amount, status, paid_on. Use this to find invoices when you don't know the id. Every filter is optional and they are combined with AND; text filters are case-insensitive partial matches. Filters: invoice_number, order_id, invoice_date_from, invoice_date_to, due_date_from, due_date_to, status, paid_on_from, paid_on_to. Example call: demo_search_invoices({\"status\": \"unpaid\", \"due_date_to\": \"2026-11-30\"})",
       "write": false,
       "input_schema": {
         "type": "object",
@@ -486,8 +498,9 @@
       }
     },
     {
-      "name": "get_order_items_by_id",
-      "description": "Get one order item by its id. Returns every column: id, order_id, product_id, quantity, unit_price, line_total. Use this when you already know the order item's id, for example from a search_order_items result; if you don't know the id, use search_order_items. Example call: get_order_items_by_id({\"id\": 42})",
+      "name": "demo_get_order_items_by_id",
+      "system": "demo",
+      "description": "Get one order item by its id. Returns every column: id, order_id, product_id, quantity, unit_price, line_total. Use this when you already know the order item's id, for example from a demo_search_order_items result; if you don't know the id, use demo_search_order_items. Example call: demo_get_order_items_by_id({\"id\": 42})",
       "write": false,
       "input_schema": {
         "type": "object",
@@ -519,8 +532,9 @@
       }
     },
     {
-      "name": "search_order_items",
-      "description": "Search the product lines of each order (product, quantity, unit price, line total). Returns up to `limit` order items (default 20, at most 50), ordered by id, each with: id, order_id, product_id, quantity, unit_price, line_total. Use this to find order items when you don't know the id. Every filter is optional and they are combined with AND; text filters are case-insensitive partial matches. Filters: order_id, product_id. Example call: search_order_items({\"order_id\": 345})",
+      "name": "demo_search_order_items",
+      "system": "demo",
+      "description": "Search the product lines of each order (product, quantity, unit price, line total). Returns up to `limit` order items (default 20, at most 50), ordered by id, each with: id, order_id, product_id, quantity, unit_price, line_total. Use this to find order items when you don't know the id. Every filter is optional and they are combined with AND; text filters are case-insensitive partial matches. Filters: order_id, product_id. Example call: demo_search_order_items({\"order_id\": 345})",
       "write": false,
       "input_schema": {
         "type": "object",
@@ -578,8 +592,9 @@
       }
     },
     {
-      "name": "get_orders_by_id",
-      "description": "Get one order by its ID. Returns all columns: id, customer_id, order_date, status. Use this tool only when you need to view or check the details of a specific order whose ID you already know (for example, from a search_orders result). Do NOT use this tool to modify, update, or cancel an order—use update_orders instead if you need to change an order's status or details. If you do not know the order's ID, use search_orders first. Example call: get_orders_by_id({\"id\": 42})",
+      "name": "demo_get_orders_by_id",
+      "system": "demo",
+      "description": "Get one order by its ID. Returns all columns: id, customer_id, order_date, status. Use this tool only when you need to view or check the details of a specific order whose ID you already know (for example, from a demo_search_orders result). Do NOT use this tool to modify, update, or cancel an order—use demo_update_orders instead if you need to change an order's status or details. If you do not know the order's ID, use demo_search_orders first. Example call: demo_get_orders_by_id({\"id\": 42})",
       "write": false,
       "input_schema": {
         "type": "object",
@@ -609,8 +624,9 @@
       }
     },
     {
-      "name": "search_orders",
-      "description": "Search orders placed by customers, filtered by customer ID, date range, or status. Returns up to `limit` orders (default 20, at most 50), ordered by id, each with: id, customer_id, order_date, status. Use this to find orders when you don't know the order's id (for example, when looking up a customer's orders). Do not use this if you want customer details (use search_customers or get_customers_by_id instead) or if you already know the specific order's id (use get_orders_by_id instead). Every filter is optional and they are combined with AND. Filters: customer_id, order_date_from, order_date_to, status. Example call: search_orders({\"status\": \"shipped\"})",
+      "name": "demo_search_orders",
+      "system": "demo",
+      "description": "Search orders placed by customers, filtered by customer ID, date range, or status. Returns up to `limit` orders (default 20, at most 50), ordered by id, each with: id, customer_id, order_date, status. Use this to find orders when you don't know the order's id (for example, when looking up a customer's orders). Do not use this if you want customer details (use demo_search_customers or demo_get_customers_by_id instead) or if you already know the specific order's id (use demo_get_orders_by_id instead). Every filter is optional and they are combined with AND. Filters: customer_id, order_date_from, order_date_to, status. Example call: demo_search_orders({\"status\": \"shipped\"})",
       "write": false,
       "input_schema": {
         "type": "object",
@@ -693,8 +709,9 @@
       }
     },
     {
-      "name": "create_orders",
-      "description": "Create a new order (orders placed by customers, with date and status). This is a write: it does not run straight away. The gateway saves it as a pending request with a preview, and a person must approve it first. Required fields: customer_id, order_date, status. Example call: create_orders({\"customer_id\": 12, \"order_date\": \"2026-12-01\", \"status\": \"pending\"})",
+      "name": "demo_create_orders",
+      "system": "demo",
+      "description": "Create a new order (orders placed by customers, with date and status). This is a write: it does not run straight away. The gateway saves it as a pending request with a preview, and a person must approve it first. Required fields: customer_id, order_date, status. Example call: demo_create_orders({\"customer_id\": 12, \"order_date\": \"2026-12-01\", \"status\": \"pending\"})",
       "write": true,
       "input_schema": {
         "type": "object",
@@ -740,8 +757,9 @@
       }
     },
     {
-      "name": "update_orders",
-      "description": "Update the status, date, or customer of an existing order by its ID. Use this tool when a user explicitly wants to modify an order's details (such as cancelling it or changing its status). Do not use this tool to modify customer information (use update_customers instead) or merely to look up or view an order (use get_orders_by_id instead). Only the fields you pass along with the mandatory ID are changed. This is a write: it requires human approval via a pending gateway request before execution. Example call: update_orders({\"id\": 42, \"status\": \"delivered\"})",
+      "name": "demo_update_orders",
+      "system": "demo",
+      "description": "Update the status, date, or customer of an existing order by its ID. Use this tool when a user explicitly wants to modify an order's details (such as cancelling it or changing its status). Do not use this tool to modify customer information (use demo_update_customers instead) or merely to look up or view an order (use demo_get_orders_by_id instead). Only the fields you pass along with the mandatory ID are changed. This is a write: it requires human approval via a pending gateway request before execution. Example call: demo_update_orders({\"id\": 42, \"status\": \"delivered\"})",
       "write": true,
       "input_schema": {
         "type": "object",
@@ -791,8 +809,9 @@
       }
     },
     {
-      "name": "get_products_by_id",
-      "description": "Get one product by its id. Returns every column: id, sku, name, category, unit_price, stock_qty. Use this when you already know the product's id, for example from a search_products result; if you don't know the id, use search_products. Example call: get_products_by_id({\"id\": 42})",
+      "name": "demo_get_products_by_id",
+      "system": "demo",
+      "description": "Get one product by its id. Returns every column: id, sku, name, category, unit_price, stock_qty. Use this when you already know the product's id, for example from a demo_search_products result; if you don't know the id, use demo_search_products. Example call: demo_get_products_by_id({\"id\": 42})",
       "write": false,
       "input_schema": {
         "type": "object",
@@ -824,8 +843,9 @@
       }
     },
     {
-      "name": "search_products",
-      "description": "Search groceries the distributor sells. Returns up to `limit` products (default 20, at most 50), ordered by id, each with: id, sku, name, category, unit_price, stock_qty. Use this to find products when you don't know the id. If you already know the product's id, use get_products_by_id instead. Every filter is optional and they are combined with AND; text filters are case-insensitive partial matches. Filters: sku, name, category. Example call: search_products({\"name\": \"rice\"})",
+      "name": "demo_search_products",
+      "system": "demo",
+      "description": "Search groceries the distributor sells. Returns up to `limit` products (default 20, at most 50), ordered by id, each with: id, sku, name, category, unit_price, stock_qty. Use this to find products when you don't know the id. If you already know the product's id, use demo_get_products_by_id instead. Every filter is optional and they are combined with AND; text filters are case-insensitive partial matches. Filters: sku, name, category. Example call: demo_search_products({\"name\": \"rice\"})",
       "write": false,
       "input_schema": {
         "type": "object",
@@ -889,6 +909,705 @@
           }
         ],
         "max_limit": 50
+      }
+    },
+    {
+      "name": "erpnext_list_customers",
+      "system": "erpnext",
+      "description": "List ERPNext customers (shops that buy from the distributor), newest first. Returns up to `limit_page_length` customers with the fields in `fields`. Filter by name with a \"like\" pattern, or by customer group or territory. Use erpnext_get_customer for one customer's full record. Example call: erpnext_list_customers({\"filters\": {\"customer_name\": [\"like\", \"%stores%\"], \"territory\": \"India\"}})",
+      "write": false,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "filters": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "customer_name": {
+                "description": "Either an exact value, or [\"like\", pattern] where % matches any text, e.g. [\"like\", \"%kaveri%\"] (case-insensitive).",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "const": "like"
+                      },
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    ],
+                    "items": false,
+                    "minItems": 2
+                  }
+                ]
+              },
+              "customer_group": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Only records whose field is exactly this."
+              },
+              "territory": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Only records whose field is exactly this."
+              }
+            },
+            "description": "Optional. Only customers matching every filter given."
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "name",
+                "customer_name",
+                "customer_type",
+                "customer_group",
+                "territory",
+                "mobile_no",
+                "email_id",
+                "tax_id",
+                "creation"
+              ]
+            },
+            "minItems": 1,
+            "uniqueItems": true,
+            "default": [
+              "name",
+              "customer_name",
+              "customer_type",
+              "customer_group",
+              "territory",
+              "mobile_no",
+              "email_id"
+            ],
+            "description": "Which fields to return for each customer."
+          },
+          "limit_page_length": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "default": 20,
+            "description": "Most records to return (default 20, at most 50)."
+          },
+          "limit_start": {
+            "type": "integer",
+            "minimum": 0,
+            "default": 0,
+            "description": "Records to skip, for the next page of results."
+          }
+        },
+        "additionalProperties": false
+      },
+      "binding": {
+        "connector": "http",
+        "method": "GET",
+        "path": "/api/resource/Customer",
+        "params": [
+          {
+            "name": "filters",
+            "in": "query",
+            "json": true
+          },
+          {
+            "name": "fields",
+            "in": "query",
+            "json": true
+          },
+          {
+            "name": "limit_page_length",
+            "in": "query"
+          },
+          {
+            "name": "limit_start",
+            "in": "query"
+          }
+        ],
+        "response_field": "data"
+      }
+    },
+    {
+      "name": "erpnext_create_customer",
+      "system": "erpnext",
+      "description": "Create a new ERPNext customer. This is a write: it does not run straight away. The gateway saves it as a pending request with a preview, and a person must approve it first. ERPNext also creates the customer's primary contact from mobile_no and email_id. Example call: erpnext_create_customer({\"customer_name\": \"Kaveri Stores\", \"customer_type\": \"Company\", \"mobile_no\": \"+919000000001\"})",
+      "write": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "customer_name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The shop's name."
+          },
+          "customer_type": {
+            "enum": [
+              "Company",
+              "Individual",
+              "Partnership"
+            ],
+            "description": "Kind of customer (default Company)."
+          },
+          "customer_group": {
+            "type": "string",
+            "description": "An existing customer group, e.g. Commercial."
+          },
+          "territory": {
+            "type": "string",
+            "description": "An existing territory, e.g. India."
+          },
+          "mobile_no": {
+            "type": "string",
+            "description": "Mobile number of the primary contact."
+          },
+          "email_id": {
+            "type": "string",
+            "format": "email",
+            "description": "Email of the primary contact."
+          },
+          "tax_id": {
+            "type": "string",
+            "description": "The shop's PAN."
+          }
+        },
+        "required": [
+          "customer_name"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "connector": "http",
+        "method": "POST",
+        "path": "/api/resource/Customer",
+        "params": [
+          {
+            "name": "customer_name",
+            "in": "body"
+          },
+          {
+            "name": "customer_type",
+            "in": "body"
+          },
+          {
+            "name": "customer_group",
+            "in": "body"
+          },
+          {
+            "name": "territory",
+            "in": "body"
+          },
+          {
+            "name": "mobile_no",
+            "in": "body"
+          },
+          {
+            "name": "email_id",
+            "in": "body"
+          },
+          {
+            "name": "tax_id",
+            "in": "body"
+          }
+        ],
+        "response_field": "data",
+        "current_state_path": null
+      }
+    },
+    {
+      "name": "erpnext_get_customer",
+      "system": "erpnext",
+      "description": "Get one ERPNext customer by its ID (the `name` field from erpnext_list_customers, usually the shop's name). Returns every field of the customer record. Example call: erpnext_get_customer({\"name\": \"Kaveri Stores\"})",
+      "write": false,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The customer ID (its `name` field), e.g. Kaveri Stores."
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "connector": "http",
+        "method": "GET",
+        "path": "/api/resource/Customer/{name}",
+        "params": [
+          {
+            "name": "name",
+            "in": "path"
+          }
+        ],
+        "response_field": "data"
+      }
+    },
+    {
+      "name": "erpnext_update_customer",
+      "system": "erpnext",
+      "description": "Change fields of one existing ERPNext customer, found by its ID. Only the fields you pass are changed. This is a write: it does not run straight away. The gateway saves it as a pending request with a preview of the customer as it is now, and a person must approve it first. Example call: erpnext_update_customer({\"name\": \"Kaveri Stores\", \"territory\": \"India\"})",
+      "write": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The customer ID (its `name` field), e.g. Kaveri Stores."
+          },
+          "customer_name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "New display name (the ID stays the same)."
+          },
+          "customer_type": {
+            "enum": [
+              "Company",
+              "Individual",
+              "Partnership"
+            ]
+          },
+          "customer_group": {
+            "type": "string",
+            "description": "An existing customer group."
+          },
+          "territory": {
+            "type": "string",
+            "description": "An existing territory."
+          },
+          "tax_id": {
+            "type": "string",
+            "description": "The shop's PAN."
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "minProperties": 2,
+        "additionalProperties": false
+      },
+      "binding": {
+        "connector": "http",
+        "method": "PUT",
+        "path": "/api/resource/Customer/{name}",
+        "params": [
+          {
+            "name": "name",
+            "in": "path"
+          },
+          {
+            "name": "customer_name",
+            "in": "body"
+          },
+          {
+            "name": "customer_type",
+            "in": "body"
+          },
+          {
+            "name": "customer_group",
+            "in": "body"
+          },
+          {
+            "name": "territory",
+            "in": "body"
+          },
+          {
+            "name": "tax_id",
+            "in": "body"
+          }
+        ],
+        "response_field": "data",
+        "current_state_path": "/api/resource/Customer/{name}"
+      }
+    },
+    {
+      "name": "erpnext_list_items",
+      "system": "erpnext",
+      "description": "List ERPNext items (groceries the distributor sells). Returns up to `limit_page_length` items with the fields in `fields`. Filter by item name with a \"like\" pattern, or by item group. Use erpnext_get_item for one item's full record. Example call: erpnext_list_items({\"filters\": {\"item_group\": \"Spices\"}})",
+      "write": false,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "filters": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "item_name": {
+                "description": "Either an exact value, or [\"like\", pattern] where % matches any text, e.g. [\"like\", \"%kaveri%\"] (case-insensitive).",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "const": "like"
+                      },
+                      {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    ],
+                    "items": false,
+                    "minItems": 2
+                  }
+                ]
+              },
+              "item_group": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Only records whose field is exactly this."
+              },
+              "disabled": {
+                "enum": [
+                  0,
+                  1
+                ],
+                "description": "0: items on sale, 1: disabled items."
+              }
+            },
+            "description": "Optional. Only items matching every filter given."
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "name",
+                "item_code",
+                "item_name",
+                "item_group",
+                "stock_uom",
+                "standard_rate",
+                "disabled"
+              ]
+            },
+            "minItems": 1,
+            "uniqueItems": true,
+            "default": [
+              "name",
+              "item_name",
+              "item_group",
+              "stock_uom",
+              "standard_rate"
+            ],
+            "description": "Which fields to return for each item."
+          },
+          "limit_page_length": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "default": 20,
+            "description": "Most records to return (default 20, at most 50)."
+          },
+          "limit_start": {
+            "type": "integer",
+            "minimum": 0,
+            "default": 0,
+            "description": "Records to skip, for the next page of results."
+          }
+        },
+        "additionalProperties": false
+      },
+      "binding": {
+        "connector": "http",
+        "method": "GET",
+        "path": "/api/resource/Item",
+        "params": [
+          {
+            "name": "filters",
+            "in": "query",
+            "json": true
+          },
+          {
+            "name": "fields",
+            "in": "query",
+            "json": true
+          },
+          {
+            "name": "limit_page_length",
+            "in": "query"
+          },
+          {
+            "name": "limit_start",
+            "in": "query"
+          }
+        ],
+        "response_field": "data"
+      }
+    },
+    {
+      "name": "erpnext_get_item",
+      "system": "erpnext",
+      "description": "Get one ERPNext item by its item code (the `name` field from erpnext_list_items). Returns every field of the item record. Example call: erpnext_get_item({\"name\": \"TOOR-DAL-1KG\"})",
+      "write": false,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The item code, e.g. TOOR-DAL-1KG."
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "connector": "http",
+        "method": "GET",
+        "path": "/api/resource/Item/{name}",
+        "params": [
+          {
+            "name": "name",
+            "in": "path"
+          }
+        ],
+        "response_field": "data"
+      }
+    },
+    {
+      "name": "erpnext_list_sales_orders",
+      "system": "erpnext",
+      "description": "List ERPNext sales orders, newest first. Returns up to `limit_page_length` orders with the fields in `fields`. Filter by customer ID, status, or order date (a date, or a pair such as [\">=\", \"2026-11-01\"]). Use erpnext_get_sales_order for one order with its items. Example call: erpnext_list_sales_orders({\"filters\": {\"customer\": \"Kaveri Stores\"}})",
+      "write": false,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "filters": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "customer": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Only records whose field is exactly this."
+              },
+              "status": {
+                "enum": [
+                  "Draft",
+                  "On Hold",
+                  "To Deliver and Bill",
+                  "To Bill",
+                  "To Deliver",
+                  "Completed",
+                  "Cancelled",
+                  "Closed"
+                ]
+              },
+              "transaction_date": {
+                "description": "Either a date (YYYY-MM-DD), or [\">=\" or \"<=\", date].",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "enum": [
+                          ">=",
+                          "<="
+                        ]
+                      },
+                      {
+                        "type": "string",
+                        "format": "date"
+                      }
+                    ],
+                    "items": false,
+                    "minItems": 2
+                  }
+                ]
+              }
+            },
+            "description": "Optional. Only orders matching every filter given."
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "name",
+                "customer",
+                "customer_name",
+                "transaction_date",
+                "delivery_date",
+                "status",
+                "grand_total",
+                "currency"
+              ]
+            },
+            "minItems": 1,
+            "uniqueItems": true,
+            "default": [
+              "name",
+              "customer",
+              "transaction_date",
+              "delivery_date",
+              "status",
+              "grand_total"
+            ],
+            "description": "Which fields to return for each order."
+          },
+          "limit_page_length": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "default": 20,
+            "description": "Most records to return (default 20, at most 50)."
+          },
+          "limit_start": {
+            "type": "integer",
+            "minimum": 0,
+            "default": 0,
+            "description": "Records to skip, for the next page of results."
+          }
+        },
+        "additionalProperties": false
+      },
+      "binding": {
+        "connector": "http",
+        "method": "GET",
+        "path": "/api/resource/Sales%20Order",
+        "params": [
+          {
+            "name": "filters",
+            "in": "query",
+            "json": true
+          },
+          {
+            "name": "fields",
+            "in": "query",
+            "json": true
+          },
+          {
+            "name": "limit_page_length",
+            "in": "query"
+          },
+          {
+            "name": "limit_start",
+            "in": "query"
+          }
+        ],
+        "response_field": "data"
+      }
+    },
+    {
+      "name": "erpnext_create_sales_order",
+      "system": "erpnext",
+      "description": "Create a new ERPNext sales order (saved as Draft) for an existing customer. This is a write: it does not run straight away. The gateway saves it as a pending request with a preview, and a person must approve it first. Example call: erpnext_create_sales_order({\"customer\": \"Kaveri Stores\", \"delivery_date\": \"2026-12-20\", \"items\": [{\"item_code\": \"TOOR-DAL-1KG\", \"qty\": 10}]})",
+      "write": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "customer": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The customer ID."
+          },
+          "delivery_date": {
+            "type": "string",
+            "format": "date",
+            "description": "When to deliver (YYYY-MM-DD)."
+          },
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "description": "What is ordered. The price comes from the item's selling price unless `rate` is given.",
+            "items": {
+              "type": "object",
+              "required": [
+                "item_code",
+                "qty"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "item_code": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "qty": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "rate": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "Price per unit in INR."
+                }
+              }
+            }
+          }
+        },
+        "required": [
+          "customer",
+          "delivery_date",
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "connector": "http",
+        "method": "POST",
+        "path": "/api/resource/Sales%20Order",
+        "params": [
+          {
+            "name": "customer",
+            "in": "body"
+          },
+          {
+            "name": "delivery_date",
+            "in": "body"
+          },
+          {
+            "name": "items",
+            "in": "body"
+          }
+        ],
+        "response_field": "data",
+        "current_state_path": null
+      }
+    },
+    {
+      "name": "erpnext_get_sales_order",
+      "system": "erpnext",
+      "description": "Get one ERPNext sales order by its ID (e.g. SAL-ORD-2026-00001, the `name` field from erpnext_list_sales_orders), including its items. Example call: erpnext_get_sales_order({\"name\": \"SAL-ORD-2026-00001\"})",
+      "write": false,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The sales order ID, e.g. SAL-ORD-2026-00001."
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "binding": {
+        "connector": "http",
+        "method": "GET",
+        "path": "/api/resource/Sales%20Order/{name}",
+        "params": [
+          {
+            "name": "name",
+            "in": "path"
+          }
+        ],
+        "response_field": "data"
       }
     }
   ]

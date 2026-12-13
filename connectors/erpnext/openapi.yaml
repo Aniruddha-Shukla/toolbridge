@@ -1,0 +1,316 @@
+# A hand-written OpenAPI 3.1 description of the part of ERPNext's REST API that
+# ToolBridge uses: Customer, Item and Sales Order (9 operations). ERPNext (Frappe) does not
+# publish an OpenAPI spec for its /api/resource endpoints, so this file was written from
+# the Frappe REST API docs and checked against ERPNext v16.63.0's DocType fields
+# (ADR 0013). generator/openapi_parser.py turns it into erpnext_* tools.
+#
+# How ERPNext's list endpoints work: `filters` and `fields` are JSON text in the query
+# string. A filter value is either a plain value (equals) or a pair such as
+# ["like", "%kaveri%"]. Fields that hold personal data (mobile_no, email_id, tax_id) are
+# deliberately not filterable, like the PII columns of the demo database.
+openapi: 3.1.0
+info:
+  title: ERPNext REST API (subset used by ToolBridge)
+  version: "v16.63.0"
+  description: >-
+    Customers, items and sales orders of a small wholesale distributor in Mysuru, held in
+    ERPNext. All data is fake (Faker en_IN). Authentication is an API key and secret in the
+    header `Authorization: token <key>:<secret>`; ToolBridge sends its own service key, never
+    the agent's.
+servers:
+  - url: http://127.0.0.1:8080
+paths:
+  /api/resource/Customer:
+    get:
+      operationId: list_customers
+      description: >-
+        List ERPNext customers (shops that buy from the distributor), newest first. Returns
+        up to `limit_page_length` customers with the fields in `fields`. Filter by name with
+        a "like" pattern, or by customer group or territory. Use erpnext_get_customer for one
+        customer's full record. Example call: erpnext_list_customers({"filters":
+        {"customer_name": ["like", "%stores%"], "territory": "India"}})
+      parameters:
+        - name: filters
+          in: query
+          description: Optional. Only customers matching every filter given.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  customer_name: {$ref: "#/components/schemas/TextFilter"}
+                  customer_group: {$ref: "#/components/schemas/ExactFilter"}
+                  territory: {$ref: "#/components/schemas/ExactFilter"}
+        - name: fields
+          in: query
+          description: Which fields to return for each customer.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  enum: [name, customer_name, customer_type, customer_group, territory, mobile_no, email_id, tax_id, creation]
+                minItems: 1
+                uniqueItems: true
+                default: [name, customer_name, customer_type, customer_group, territory, mobile_no, email_id]
+        - $ref: "#/components/parameters/limit_page_length"
+        - $ref: "#/components/parameters/limit_start"
+      responses:
+        "200": {$ref: "#/components/responses/List"}
+    post:
+      operationId: create_customer
+      description: >-
+        Create a new ERPNext customer. This is a write: it does not run straight away. The
+        gateway saves it as a pending request with a preview, and a person must approve it
+        first. ERPNext also creates the customer's primary contact from mobile_no and
+        email_id. Example call: erpnext_create_customer({"customer_name": "Kaveri Stores",
+        "customer_type": "Company", "mobile_no": "+919000000001"})
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [customer_name]
+              properties:
+                customer_name: {type: string, minLength: 1, description: The shop's name.}
+                customer_type: {enum: [Company, Individual, Partnership], description: Kind of customer (default Company).}
+                customer_group: {type: string, description: "An existing customer group, e.g. Commercial."}
+                territory: {type: string, description: "An existing territory, e.g. India."}
+                mobile_no: {type: string, description: Mobile number of the primary contact.}
+                email_id: {type: string, format: email, description: Email of the primary contact.}
+                tax_id: {type: string, description: The shop's PAN.}
+      responses:
+        "200": {$ref: "#/components/responses/One"}
+  /api/resource/Customer/{name}:
+    parameters:
+      - $ref: "#/components/parameters/customer_name_path"
+    get:
+      operationId: get_customer
+      description: >-
+        Get one ERPNext customer by its ID (the `name` field from erpnext_list_customers,
+        usually the shop's name). Returns every field of the customer record. Example call:
+        erpnext_get_customer({"name": "Kaveri Stores"})
+      responses:
+        "200": {$ref: "#/components/responses/One"}
+    put:
+      operationId: update_customer
+      description: >-
+        Change fields of one existing ERPNext customer, found by its ID. Only the fields you
+        pass are changed. This is a write: it does not run straight away. The gateway saves
+        it as a pending request with a preview of the customer as it is now, and a person
+        must approve it first. Example call: erpnext_update_customer({"name": "Kaveri
+        Stores", "territory": "India"})
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                customer_name: {type: string, minLength: 1, description: New display name (the ID stays the same).}
+                customer_type: {enum: [Company, Individual, Partnership]}
+                customer_group: {type: string, description: An existing customer group.}
+                territory: {type: string, description: An existing territory.}
+                tax_id: {type: string, description: The shop's PAN.}
+      responses:
+        "200": {$ref: "#/components/responses/One"}
+  /api/resource/Item:
+    get:
+      operationId: list_items
+      description: >-
+        List ERPNext items (groceries the distributor sells). Returns up to
+        `limit_page_length` items with the fields in `fields`. Filter by item name with a
+        "like" pattern, or by item group. Use erpnext_get_item for one item's full record.
+        Example call: erpnext_list_items({"filters": {"item_group": "Spices"}})
+      parameters:
+        - name: filters
+          in: query
+          description: Optional. Only items matching every filter given.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  item_name: {$ref: "#/components/schemas/TextFilter"}
+                  item_group: {$ref: "#/components/schemas/ExactFilter"}
+                  disabled: {enum: [0, 1], description: "0: items on sale, 1: disabled items."}
+        - name: fields
+          in: query
+          description: Which fields to return for each item.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  enum: [name, item_code, item_name, item_group, stock_uom, standard_rate, disabled]
+                minItems: 1
+                uniqueItems: true
+                default: [name, item_name, item_group, stock_uom, standard_rate]
+        - $ref: "#/components/parameters/limit_page_length"
+        - $ref: "#/components/parameters/limit_start"
+      responses:
+        "200": {$ref: "#/components/responses/List"}
+  /api/resource/Item/{name}:
+    parameters:
+      - name: name
+        in: path
+        required: true
+        description: The item code, e.g. TOOR-DAL-1KG.
+        schema: {type: string, minLength: 1}
+    get:
+      operationId: get_item
+      description: >-
+        Get one ERPNext item by its item code (the `name` field from erpnext_list_items).
+        Returns every field of the item record. Example call:
+        erpnext_get_item({"name": "TOOR-DAL-1KG"})
+      responses:
+        "200": {$ref: "#/components/responses/One"}
+  /api/resource/Sales%20Order:
+    get:
+      operationId: list_sales_orders
+      description: >-
+        List ERPNext sales orders, newest first. Returns up to `limit_page_length` orders
+        with the fields in `fields`. Filter by customer ID, status, or order date (a date,
+        or a pair such as [">=", "2026-11-01"]). Use erpnext_get_sales_order for one order
+        with its items. Example call: erpnext_list_sales_orders({"filters": {"customer":
+        "Kaveri Stores"}})
+      parameters:
+        - name: filters
+          in: query
+          description: Optional. Only orders matching every filter given.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  customer: {$ref: "#/components/schemas/ExactFilter"}
+                  status:
+                    enum: [Draft, On Hold, To Deliver and Bill, To Bill, To Deliver, Completed, Cancelled, Closed]
+                  transaction_date: {$ref: "#/components/schemas/DateFilter"}
+        - name: fields
+          in: query
+          description: Which fields to return for each order.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  enum: [name, customer, customer_name, transaction_date, delivery_date, status, grand_total, currency]
+                minItems: 1
+                uniqueItems: true
+                default: [name, customer, transaction_date, delivery_date, status, grand_total]
+        - $ref: "#/components/parameters/limit_page_length"
+        - $ref: "#/components/parameters/limit_start"
+      responses:
+        "200": {$ref: "#/components/responses/List"}
+    post:
+      operationId: create_sales_order
+      description: >-
+        Create a new ERPNext sales order (saved as Draft) for an existing customer. This is
+        a write: it does not run straight away. The gateway saves it as a pending request
+        with a preview, and a person must approve it first. Example call:
+        erpnext_create_sales_order({"customer": "Kaveri Stores", "delivery_date":
+        "2026-12-20", "items": [{"item_code": "TOOR-DAL-1KG", "qty": 10}]})
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [customer, delivery_date, items]
+              properties:
+                customer: {type: string, minLength: 1, description: The customer ID.}
+                delivery_date: {type: string, format: date, description: When to deliver (YYYY-MM-DD).}
+                items:
+                  type: array
+                  minItems: 1
+                  description: What is ordered. The price comes from the item's selling price unless `rate` is given.
+                  items:
+                    type: object
+                    required: [item_code, qty]
+                    additionalProperties: false
+                    properties:
+                      item_code: {type: string, minLength: 1}
+                      qty: {type: number, exclusiveMinimum: 0}
+                      rate: {type: number, minimum: 0, description: Price per unit in INR.}
+      responses:
+        "200": {$ref: "#/components/responses/One"}
+  /api/resource/Sales%20Order/{name}:
+    get:
+      operationId: get_sales_order
+      description: >-
+        Get one ERPNext sales order by its ID (e.g. SAL-ORD-2026-00001, the `name` field
+        from erpnext_list_sales_orders), including its items. Example call:
+        erpnext_get_sales_order({"name": "SAL-ORD-2026-00001"})
+      parameters:
+        - name: name
+          in: path
+          required: true
+          description: The sales order ID, e.g. SAL-ORD-2026-00001.
+          schema: {type: string, minLength: 1}
+      responses:
+        "200": {$ref: "#/components/responses/One"}
+components:
+  parameters:
+    customer_name_path:
+      name: name
+      in: path
+      required: true
+      description: The customer ID (its `name` field), e.g. Kaveri Stores.
+      schema: {type: string, minLength: 1}
+    limit_page_length:
+      name: limit_page_length
+      in: query
+      description: Most records to return (default 20, at most 50).
+      schema: {type: integer, minimum: 1, maximum: 50, default: 20}
+    limit_start:
+      name: limit_start
+      in: query
+      description: Records to skip, for the next page of results.
+      schema: {type: integer, minimum: 0, default: 0}
+  schemas:
+    ExactFilter:
+      type: string
+      minLength: 1
+      description: Only records whose field is exactly this.
+    TextFilter:
+      description: >-
+        Either an exact value, or ["like", pattern] where % matches any text, e.g.
+        ["like", "%kaveri%"] (case-insensitive).
+      anyOf:
+        - {type: string, minLength: 1}
+        - type: array
+          prefixItems: [{const: like}, {type: string, minLength: 1}]
+          items: false
+          minItems: 2
+    DateFilter:
+      description: Either a date (YYYY-MM-DD), or [">=" or "<=", date].
+      anyOf:
+        - {type: string, format: date}
+        - type: array
+          prefixItems: [{enum: [">=", "<="]}, {type: string, format: date}]
+          items: false
+          minItems: 2
+  responses:
+    List:
+      description: The matching records, in `data`.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [data]
+            properties:
+              data: {type: array, items: {type: object}}
+    One:
+      description: One record, in `data`.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [data]
+            properties:
+              data: {type: object}

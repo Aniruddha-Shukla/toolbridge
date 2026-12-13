@@ -8,44 +8,45 @@
 # Format:  tool_name: "New description."  An unknown tool name is an error.
 
 tools:
-  get_customers_by_id: 'Fetch complete details for a single customer by their ID. Returns
+  demo_get_customers_by_id: 'Fetch complete details for a single customer by their ID. Returns
     id, business_name, contact_name, phone, email, pan, aadhaar, address_line, city, pin_code,
     and customer_since. Use this only when you need the full profile of a customer whose ID
-    you already know (for example, from a search_customers result). Do not use this tool to
-    find related records like orders, invoices, or items belonging to that customer—instead,
-    use search_orders with the customer_id filter. If you do not know the customer''s ID,
-    use search_customers first. Example call: get_customers_by_id({"id": 42})'
-  get_orders_by_id: 'Get one order by its ID. Returns all columns: id, customer_id, order_date,
+    you already know (for example, from a demo_search_customers result). Do not use this tool
+    to find related records like orders, invoices, or items belonging to that customer—instead,
+    use demo_search_orders with the customer_id filter. If you do not know the customer''s
+    ID, use demo_search_customers first. Example call: demo_get_customers_by_id({"id": 42})'
+  demo_get_orders_by_id: 'Get one order by its ID. Returns all columns: id, customer_id, order_date,
     status. Use this tool only when you need to view or check the details of a specific order
-    whose ID you already know (for example, from a search_orders result). Do NOT use this
-    tool to modify, update, or cancel an order—use update_orders instead if you need to change
-    an order''s status or details. If you do not know the order''s ID, use search_orders first.
-    Example call: get_orders_by_id({"id": 42})'
-  search_orders: 'Search orders placed by customers, filtered by customer ID, date range,
+    whose ID you already know (for example, from a demo_search_orders result). Do NOT use
+    this tool to modify, update, or cancel an order—use demo_update_orders instead if you
+    need to change an order''s status or details. If you do not know the order''s ID, use
+    demo_search_orders first. Example call: demo_get_orders_by_id({"id": 42})'
+  demo_search_orders: 'Search orders placed by customers, filtered by customer ID, date range,
     or status. Returns up to `limit` orders (default 20, at most 50), ordered by id, each
     with: id, customer_id, order_date, status. Use this to find orders when you don''t know
     the order''s id (for example, when looking up a customer''s orders). Do not use this if
-    you want customer details (use search_customers or get_customers_by_id instead) or if
-    you already know the specific order''s id (use get_orders_by_id instead). Every filter
-    is optional and they are combined with AND. Filters: customer_id, order_date_from, order_date_to,
-    status. Example call: search_orders({"status": "shipped"})'
-  search_products: 'Search groceries the distributor sells. Returns up to `limit` products
+    you want customer details (use demo_search_customers or demo_get_customers_by_id instead)
+    or if you already know the specific order''s id (use demo_get_orders_by_id instead). Every
+    filter is optional and they are combined with AND. Filters: customer_id, order_date_from,
+    order_date_to, status. Example call: demo_search_orders({"status": "shipped"})'
+  demo_search_products: 'Search groceries the distributor sells. Returns up to `limit` products
     (default 20, at most 50), ordered by id, each with: id, sku, name, category, unit_price,
     stock_qty. Use this to find products when you don''t know the id. If you already know
-    the product''s id, use get_products_by_id instead. Every filter is optional and they are
-    combined with AND; text filters are case-insensitive partial matches. Filters: sku, name,
-    category. Example call: search_products({"name": "rice"})'
-  update_customers: 'Update fields of an existing customer by ID (shops in and around Mysuru
-    that buy from the distributor). Only the provided fields are changed; the `id` is required
-    along with at least one field to update. Do not confuse this with updating orders (use
-    update_orders for orders). This is a write operation requiring human approval; the gateway
-    saves it as a pending request with a preview of the change. Use this to modify customer
-    details like business name, contact, phone, email, PAN, Aadhaar, address, city, PIN code,
-    or customer since date. Example call: update_customers({"id": 7, "phone": "+919000000001"})'
-  update_orders: 'Update the status, date, or customer of an existing order by its ID. Use
-    this tool when a user explicitly wants to modify an order''s details (such as cancelling
-    it or changing its status). Do not use this tool to modify customer information (use update_customers
-    instead) or merely to look up or view an order (use get_orders_by_id instead). Only the
-    fields you pass along with the mandatory ID are changed. This is a write: it requires
-    human approval via a pending gateway request before execution. Example call: update_orders({"id":
+    the product''s id, use demo_get_products_by_id instead. Every filter is optional and they
+    are combined with AND; text filters are case-insensitive partial matches. Filters: sku,
+    name, category. Example call: demo_search_products({"name": "rice"})'
+  demo_update_customers: 'Update fields of an existing customer by ID (shops in and around
+    Mysuru that buy from the distributor). Only the provided fields are changed; the `id`
+    is required along with at least one field to update. Do not confuse this with updating
+    orders (use demo_update_orders for orders). This is a write operation requiring human
+    approval; the gateway saves it as a pending request with a preview of the change. Use
+    this to modify customer details like business name, contact, phone, email, PAN, Aadhaar,
+    address, city, PIN code, or customer since date. Example call: demo_update_customers({"id":
+    7, "phone": "+919000000001"})'
+  demo_update_orders: 'Update the status, date, or customer of an existing order by its ID.
+    Use this tool when a user explicitly wants to modify an order''s details (such as cancelling
+    it or changing its status). Do not use this tool to modify customer information (use demo_update_customers
+    instead) or merely to look up or view an order (use demo_get_orders_by_id instead). Only
+    the fields you pass along with the mandatory ID are changed. This is a write: it requires
+    human approval via a pending gateway request before execution. Example call: demo_update_orders({"id":
     42, "status": "delivered"})'

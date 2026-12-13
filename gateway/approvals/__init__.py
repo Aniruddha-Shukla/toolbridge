@@ -10,12 +10,15 @@ gateway/approvals/__main__.py (this is a package so that `python -m` runs that f
 
 The CLI knows who you are from your API key in the TOOLBRIDGE_API_KEY environment
 variable. How it works (ADR 0009):
-  1. request: build a dry-run preview (the SQL, its parameters, the rows it would touch)
-     on the read-only connection, and store a `pending` row. Nothing is written.
+  1. request: build a dry-run preview on the system's read-only connector, and store a
+     `pending` row. Nothing is written. For Postgres the preview is the SQL, its
+     parameters and the rows it would touch; for a REST API, the method, path and body,
+     and the record as it is now.
   2. approve: only an approver role, never the requester. One conditional UPDATE moves
      the row from `pending` to `approved`; only the caller that wins that update runs the
      write, so a write runs at most once even if two people approve at the same moment.
-     The write runs in one transaction as tb_writer, then the row becomes `executed`
+     The write runs with the system's write service account (Postgres: tb_writer, in one
+     transaction; ERPNext: the writer API user), then the row becomes `executed`
      (or `failed`, with the error).
   3. reject: the same conditional UPDATE, to `rejected`. A rejected or expired request
      can never run.
@@ -28,7 +31,7 @@ from datetime import timedelta
 
 from sqlalchemy import Engine, and_, func, insert, select, update
 
-from connectors.postgres import PostgresConnector
+from connectors.base import Connector
 from gateway.audit import AuditLog, AuditRecord
 from gateway.auth import Caller
 from gateway.db import approvals
@@ -46,8 +49,8 @@ class ApprovalError(Exception):
 class Approvals:
     engine: Engine  # the gateway's own database, as tb_gateway
     registry: Registry
-    reader: PostgresConnector  # tb_reader: builds previews
-    writer: PostgresConnector  # tb_writer: runs approved writes, nothing else
+    readers: dict[str, Connector]  # per system, read-only: builds previews
+    writers: dict[str, Connector]  # per system, may write: runs approved writes only
     policy: Policy
     audit: AuditLog
 
@@ -55,7 +58,7 @@ class Approvals:
 
     def request(self, caller: Caller, tool: ToolDefinition, arguments: dict) -> dict:
         """Store a pending write with its dry-run preview. Never runs the write."""
-        preview = self.reader.preview_write(tool.binding, arguments)
+        preview = self.readers[tool.system].preview_write(tool.binding, arguments)
         statement = (
             insert(approvals)
             .values(
@@ -172,12 +175,12 @@ class Approvals:
             return connection.execute(statement).first() is not None
 
     def _execute(self, approval_id: int, row: dict, record: AuditRecord) -> dict:
-        """Run the approved write as tb_writer and record how it went."""
+        """Run the approved write with the system's writer and record how it went."""
         tool = self.registry.tools.get(row["tool"])
         try:
             if tool is None:
                 raise ValueError(f"Tool {row['tool']} is no longer in the registry")
-            changed_rows = self.writer.run_write(tool.binding, row["arguments"])
+            changed_rows = self.writers[tool.system].run_write(tool.binding, row["arguments"])
         except Exception as error:
             message = f"{type(error).__name__}: {error}"
             self._finish(approval_id, "failed", error=message)

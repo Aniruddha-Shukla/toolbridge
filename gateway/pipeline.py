@@ -19,7 +19,7 @@ from dataclasses import dataclass
 
 from jsonschema import Draft202012Validator, FormatChecker
 
-from connectors.postgres import NoSuchRow, PostgresConnector
+from connectors.base import Connector, NoSuchRow
 from gateway.approvals import Approvals
 from gateway.audit import AuditLog, AuditRecord
 from gateway.auth import Caller
@@ -41,7 +41,9 @@ def access_of(tool: ToolDefinition) -> str:
 @dataclass
 class Pipeline:
     registry: Registry
-    reader: PostgresConnector  # tb_reader: SELECT only
+    # One read-only connector per system (Postgres: tb_reader; ERPNext: the reader API
+    # user). Every guardrail step below is the same whichever system runs the tool.
+    readers: dict[str, Connector]
     policy: Policy
     approvals: Approvals
     audit: AuditLog
@@ -120,8 +122,8 @@ class Pipeline:
                 **pending,
             }
 
-        # 4. execute a read as tb_reader.
-        rows = self.reader.run_read(tool.binding, arguments)
+        # 4. execute a read with the system's read-only service account.
+        rows = self.readers[tool.system].run_read(tool.binding, arguments)
         record.status = "ok"
         return {"row_count": len(rows), "rows": rows}
 

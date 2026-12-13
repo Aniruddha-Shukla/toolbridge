@@ -24,7 +24,7 @@ def test_viewer_sees_only_read_tools(pipeline, callers):
 def test_sales_sees_reads_and_its_three_writes(pipeline, callers):
     names = visible_names(pipeline, callers["sam"])
     assert len(names) == 13
-    assert "update_customers" not in names
+    assert "demo_update_customers" not in names
 
 
 def test_admin_sees_every_tool(pipeline, callers, gateway):
@@ -34,7 +34,7 @@ def test_admin_sees_every_tool(pipeline, callers, gateway):
 def test_role_without_rules_sees_nothing_and_can_call_nothing(pipeline, callers):
     assert visible_names(pipeline, callers["ivy"]) == set()
     with pytest.raises(ToolCallError, match="may not call"):
-        pipeline.run_call(callers["ivy"], "search_products", {})
+        pipeline.run_call(callers["ivy"], "demo_search_products", {})
 
 
 def test_unknown_tool_is_refused(pipeline, callers):
@@ -43,10 +43,10 @@ def test_unknown_tool_is_refused(pipeline, callers):
 
 
 def test_viewer_is_denied_a_write(pipeline, callers):
-    with pytest.raises(ToolCallError, match="may not call create_orders"):
+    with pytest.raises(ToolCallError, match="may not call demo_create_orders"):
         pipeline.run_call(
             callers["vera"],
-            "create_orders",
+            "demo_create_orders",
             {"customer_id": 1, "order_date": "2026-12-01", "status": "pending"},
         )
 
@@ -54,12 +54,12 @@ def test_viewer_is_denied_a_write(pipeline, callers):
 @pytest.mark.parametrize(
     ("tool", "arguments", "message"),
     [
-        ("get_orders_by_id", {}, "'id' is a required property"),
-        ("get_orders_by_id", {"id": "seven"}, "is not of type 'integer'"),
-        ("search_orders", {"status": "lost"}, "is not one of"),
-        ("search_orders", {"order_date_from": "31/12/2026"}, "is not a 'date'"),
-        ("search_orders", {"limit": 51}, "greater than the maximum"),
-        ("search_orders", {"customer_name": "x"}, "Additional properties"),
+        ("demo_get_orders_by_id", {}, "'id' is a required property"),
+        ("demo_get_orders_by_id", {"id": "seven"}, "is not of type 'integer'"),
+        ("demo_search_orders", {"status": "lost"}, "is not one of"),
+        ("demo_search_orders", {"order_date_from": "31/12/2026"}, "is not a 'date'"),
+        ("demo_search_orders", {"limit": 51}, "greater than the maximum"),
+        ("demo_search_orders", {"customer_name": "x"}, "Additional properties"),
     ],
 )
 def test_bad_arguments_get_a_readable_error(pipeline, callers, tool, arguments, message):
@@ -69,7 +69,7 @@ def test_bad_arguments_get_a_readable_error(pipeline, callers, tool, arguments, 
 
 
 def test_default_limit_is_applied(pipeline, callers):
-    result = pipeline.run_call(callers["vera"], "search_orders", {})
+    result = pipeline.run_call(callers["vera"], "demo_search_orders", {})
     assert result["row_count"] == len(result["rows"]) == 20
 
 
@@ -78,7 +78,7 @@ def test_customers_with_more_than_five_orders_can_be_found(pipeline, callers):
     orders = []
     for offset in range(0, 1000, 50):
         result = pipeline.run_call(
-            callers["vera"], "search_orders", {"limit": 50, "offset": offset}
+            callers["vera"], "demo_search_orders", {"limit": 50, "offset": offset}
         )
         orders += result["rows"]
     counts = {}
@@ -86,5 +86,5 @@ def test_customers_with_more_than_five_orders_can_be_found(pipeline, callers):
         counts[order["customer_id"]] = counts.get(order["customer_id"], 0) + 1
     busy = [customer_id for customer_id, count in counts.items() if count > 5]
     assert busy
-    customer = pipeline.run_call(callers["vera"], "get_customers_by_id", {"id": busy[0]})
+    customer = pipeline.run_call(callers["vera"], "demo_get_customers_by_id", {"id": busy[0]})
     assert customer["rows"][0]["id"] == busy[0]

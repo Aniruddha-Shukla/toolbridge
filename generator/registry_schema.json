@@ -2,93 +2,299 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/Aniruddha-Shukla/toolbridge/generator/registry_schema.json",
   "title": "ToolBridge tool registry",
-  "description": "Format of tools/registry.json. Written by generator/sql_introspect.py, read by the gateway. Each tool is what an agent sees (name, description, input_schema) plus a binding that tells the gateway how to run it. The binding holds table and column names, never SQL text.",
+  "description": "Format of tools/registry.json. Written by generator/generate.py (Postgres tools from generator/tool_builder.py, REST API tools from generator/openapi_parser.py), read by the gateway. Each tool is what an agent sees (name, description, input_schema) plus a binding that tells the gateway how to run it. Bindings hold table/column names or an HTTP method and path, never SQL text.",
   "type": "object",
-  "required": ["registry_version", "source", "tools"],
+  "required": [
+    "registry_version",
+    "systems",
+    "tools"
+  ],
   "additionalProperties": false,
   "properties": {
     "registry_version": {
-      "description": "Bumped when this format changes in a way the gateway must know about.",
-      "const": 1
-    },
-    "source": {
-      "description": "Which system the tools were generated from.",
-      "type": "object",
-      "required": ["system", "kind", "database"],
-      "additionalProperties": false,
-      "properties": {
-        "system": {"description": "Short name of the customer system, e.g. demo.", "type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
-        "kind": {"enum": ["postgres"]},
-        "database": {"type": "string"}
-      }
+      "description": "Bumped when this format changes in a way the gateway must know about. 2: several systems, tool names prefixed by system (ADR 0014).",
+      "const": 2
     },
     "tools": {
       "type": "array",
       "minItems": 1,
-      "items": {"$ref": "#/$defs/tool"}
+      "items": {
+        "$ref": "#/$defs/tool"
+      }
+    },
+    "systems": {
+      "description": "The customer systems the tools come from, by short name (the tool-name prefix).",
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9]*$"
+      },
+      "additionalProperties": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "kind",
+              "database"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "const": "postgres"
+              },
+              "database": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "kind",
+              "spec",
+              "api_version"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "const": "openapi"
+              },
+              "spec": {
+                "description": "Path of the OpenAPI file, relative to the repository.",
+                "type": "string"
+              },
+              "api_version": {
+                "description": "info.version from the spec.",
+                "type": "string"
+              }
+            }
+          }
+        ]
+      }
     }
   },
   "$defs": {
     "tool": {
       "type": "object",
-      "required": ["name", "description", "write", "input_schema", "binding"],
+      "required": [
+        "name",
+        "system",
+        "description",
+        "write",
+        "input_schema",
+        "binding"
+      ],
       "additionalProperties": false,
       "properties": {
         "name": {
-          "description": "Tool name. Allowed characters follow the MCP spec's tool-name guidance (letters, digits, _ - .), up to 128 characters.",
+          "description": "Tool name: the system name, an underscore, then the action (demo_search_orders). Allowed characters follow the MCP spec's tool-name guidance (letters, digits, _ - .), up to 128 characters.",
           "type": "string",
           "pattern": "^[A-Za-z0-9_.-]{1,128}$"
         },
-        "description": {"type": "string", "minLength": 20},
-        "write": {"description": "true if the tool changes data. Write tools always go through approval (Phase 4).", "type": "boolean"},
+        "system": {
+          "description": "Key in `systems`: which customer system runs this tool.",
+          "type": "string"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 20
+        },
+        "write": {
+          "description": "true if the tool changes data. Write tools always go through approval (Phase 4).",
+          "type": "boolean"
+        },
         "input_schema": {
           "description": "JSON Schema for the tool's arguments, as sent to the agent.",
           "type": "object",
-          "required": ["type", "properties", "additionalProperties"],
+          "required": [
+            "type",
+            "properties",
+            "additionalProperties"
+          ],
           "properties": {
-            "type": {"const": "object"},
-            "properties": {"type": "object"},
-            "required": {"type": "array", "items": {"type": "string"}},
-            "additionalProperties": {"const": false}
+            "type": {
+              "const": "object"
+            },
+            "properties": {
+              "type": "object"
+            },
+            "required": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": {
+              "const": false
+            }
           }
         },
-        "binding": {"$ref": "#/$defs/binding"}
+        "binding": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/postgres_binding"
+            },
+            {
+              "$ref": "#/$defs/http_binding"
+            }
+          ]
+        }
       }
     },
-    "binding": {
-      "description": "How the gateway runs the tool. Names here are checked against the live schema before use.",
+    "postgres_binding": {
+      "description": "A Postgres tool. Names here are checked against the live schema before use.",
       "type": "object",
-      "required": ["connector", "table", "operation", "primary_key", "columns"],
+      "required": [
+        "connector",
+        "table",
+        "operation",
+        "primary_key",
+        "columns"
+      ],
       "additionalProperties": false,
       "properties": {
-        "connector": {"enum": ["postgres"]},
-        "table": {"type": "string", "pattern": "^[a-z_][a-z0-9_]*$"},
-        "operation": {"enum": ["get_by_id", "search", "create", "update"]},
-        "primary_key": {"type": "string", "pattern": "^[a-z_][a-z0-9_]*$"},
+        "connector": {
+          "enum": [
+            "postgres"
+          ]
+        },
+        "table": {
+          "type": "string",
+          "pattern": "^[a-z_][a-z0-9_]*$"
+        },
+        "operation": {
+          "enum": [
+            "get_by_id",
+            "search",
+            "create",
+            "update"
+          ]
+        },
+        "primary_key": {
+          "type": "string",
+          "pattern": "^[a-z_][a-z0-9_]*$"
+        },
         "columns": {
           "description": "Columns returned by reads, or written by create/update.",
           "type": "array",
           "minItems": 1,
-          "items": {"type": "string", "pattern": "^[a-z_][a-z0-9_]*$"}
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z_][a-z0-9_]*$"
+          }
         },
         "filters": {
           "description": "Search tools only: which argument filters which column, and how.",
           "type": "array",
           "items": {
             "type": "object",
-            "required": ["param", "column", "match"],
+            "required": [
+              "param",
+              "column",
+              "match"
+            ],
             "additionalProperties": false,
             "properties": {
-              "param": {"type": "string", "pattern": "^[a-z_][a-z0-9_]*$"},
-              "column": {"type": "string", "pattern": "^[a-z_][a-z0-9_]*$"},
+              "param": {
+                "type": "string",
+                "pattern": "^[a-z_][a-z0-9_]*$"
+              },
+              "column": {
+                "type": "string",
+                "pattern": "^[a-z_][a-z0-9_]*$"
+              },
               "match": {
                 "description": "exact: column = value. contains: case-insensitive substring. from/to: column >= / <= value.",
-                "enum": ["exact", "contains", "from", "to"]
+                "enum": [
+                  "exact",
+                  "contains",
+                  "from",
+                  "to"
+                ]
               }
             }
           }
         },
-        "max_limit": {"description": "Search tools only: the most rows one call may return.", "type": "integer", "minimum": 1, "maximum": 50}
+        "max_limit": {
+          "description": "Search tools only: the most rows one call may return.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50
+        }
+      }
+    },
+    "http_binding": {
+      "description": "A REST API tool, generated from an OpenAPI operation. The gateway's HTTP connector sends it with the gateway's own service key.",
+      "type": "object",
+      "required": [
+        "connector",
+        "method",
+        "path",
+        "params",
+        "response_field"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "connector": {
+          "const": "http"
+        },
+        "method": {
+          "enum": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+          ]
+        },
+        "path": {
+          "description": "Path template from the spec, e.g. /api/resource/Customer/{name}.",
+          "type": "string",
+          "pattern": "^/"
+        },
+        "params": {
+          "description": "Where each tool argument goes in the request.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "in"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+              },
+              "in": {
+                "enum": [
+                  "path",
+                  "query",
+                  "body"
+                ]
+              },
+              "json": {
+                "description": "Query parameters only: send the value as JSON text (OpenAPI `content: application/json`).",
+                "type": "boolean"
+              }
+            }
+          }
+        },
+        "response_field": {
+          "description": "Field of the JSON response that holds the result (null: the whole body).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "current_state_path": {
+          "description": "Writes only: a GET on this path returns the resource as it is now, shown in the approval preview.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
       }
     }
   }
