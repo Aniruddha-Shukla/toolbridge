@@ -3,9 +3,9 @@
 One phase per session. A phase is done only when **every** acceptance check passes and
 the "every phase" checklist is complete. Record the results in `docs/BUILD_LOG.md`.
 
-**Current phase: 1 (next).** Plan approved on 2026-12-13. Questions Q1-Q4 at the bottom
-are still open; until they are answered, use the recommended option for each, except Q4
-(git), which needs a yes from the user.
+**Current phase: 2 (next).** Phase 1 done on 2026-12-13 (see BUILD_LOG). Plan approved on 2026-12-13. Q1 and Q4
+are answered (see the bottom); Q2 and Q3 are still open, so use the recommended option for
+each until they are answered.
 
 ## Every phase: definition of done
 
@@ -283,6 +283,9 @@ deployment target.
   match them; or (b) generate fully valid-looking values and rely on "random + never
   used outside tests". **I recommend (a)** plus a separate, small set of hand-made
   checksum-valid strings used only in `evals/pii/` tests.
+  **Answered 2026-12-13 (Phase 1 build kit):** Aadhaar starts with 0 or 1 *and* ends in a
+  correct Verhoeff check digit, so it can never be real but Phase 5's checksum recognizer
+  still detects it. See ADR 0003.
 - **Q2. Write tools in the demo.** Generate `create_`/`update_` for every table, or only
   for a few (e.g. `update_order_status`, `create_invoice`)? I recommend a short allowlist
   in `generator/config.yaml`: fewer tools, better evals, and no `delete_` tools at all.
@@ -290,3 +293,5 @@ deployment target.
   latency target (p95 overhead < 50 ms) right for your resume story?
 - **Q4. Git.** The folder isn't a git repository yet. Shall I `git init` and make a first
   commit of these planning docs?
+  **Answered 2026-12-13: yes.** `git init` done on branch `main`; first commit `b3036be`
+  (Phase 0 planning docs). Each phase is built on its own branch (`phase-1`, ...).
