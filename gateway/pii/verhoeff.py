@@ -1,7 +1,9 @@
 """Verhoeff check digit, the checksum used as the last digit of an Aadhaar number.
 
-Called by demo_db.seed.make_aadhaar() so fake Aadhaar values pass a checksum-based
-recognizer (Phase 5), and tested in tests/demo_db/test_verhoeff.py.
+Called by gateway.pii.recognizers (the Aadhaar recognizer accepts a 12-digit number only
+if its check digit is right) and by demo_db.seed.make_aadhaar() (so fake Aadhaar values
+pass that check). Tested in tests/gateway/pii/test_verhoeff.py. Moved here from demo_db/
+in Phase 5, so the gateway does not depend on the demo database's code.
 
 The algorithm uses three fixed tables (from the published Verhoeff scheme):
   MULTIPLY  - multiplication in the dihedral group D5

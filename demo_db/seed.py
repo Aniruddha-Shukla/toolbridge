@@ -30,8 +30,8 @@ from psycopg import sql
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from demo_db import verhoeff  # noqa: E402 (must come after the path fix above)
 from demo_db.db import ROLE_PASSWORD_VARS, connect_as_admin, require_env  # noqa: E402
+from gateway.pii import verhoeff  # noqa: E402 (must come after the path fix above)
 
 SCHEMA_FILE = Path(__file__).parent / "schema.sql"
 
