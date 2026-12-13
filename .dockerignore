@@ -1,0 +1,12 @@
+# Allow-list: send only what the Dockerfile copies. Everything else (.env, .git, keys,
+# tests, eval results, and secret files Render places in the build context) stays out.
+*
+!pyproject.toml
+!uv.lock
+!gateway/
+!connectors/
+!tools/
+!generator/registry_schema.json
+!config/policies.yaml
+**/__pycache__
+**/*.pyc

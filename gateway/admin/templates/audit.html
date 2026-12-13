@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Audit log</h1>
+<p>One row per tool call, approval decision and refused request, newest first (at most
+100). Arguments were redacted when the row was written.</p>
+<form method="get" action="/admin/audit" class="filters">
+  {% for name in names %}
+  <label>{{ name.replace("_", " ") }}
+    <input name="{{ name }}" value="{{ filters.get(name, '') }}" list="{{ name }}-values">
+  </label>
+  {% endfor %}
+  <datalist id="decision-values">
+    {% for v in ["allowed", "denied", "pending_approval", "approved", "rejected", "unauthenticated"] %}<option value="{{ v }}">{% endfor %}
+  </datalist>
+  <datalist id="status-values">
+    {% for v in ["ok", "refused", "error"] %}<option value="{{ v }}">{% endfor %}
+  </datalist>
+  <button type="submit">Filter</button> <a href="/admin/audit">Clear</a>
+</form>
+<table>
+  <thead><tr><th>#</th><th>Time</th><th>User</th><th>Tool</th><th>Decision</th><th>Status</th><th>Approval</th><th>ms</th><th>Details</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+  <tr class="status-{{ r.status }}">
+    <td>{{ r.id }}</td><td>{{ r.occurred_at }}</td>
+    <td>{{ r.user_name or "-" }}{% if r.role %} ({{ r.role }}){% endif %}</td>
+    <td><code>{{ r.tool or "-" }}</code></td><td>{{ r.decision }}</td><td>{{ r.status }}</td>
+    <td>{{ r.approval_id or "" }}</td><td>{{ r.latency_ms }}</td>
+    <td>{% if r.arguments or r.error %}<details><summary>show</summary>
+      {% if r.error %}<p class="error">{{ r.error }}</p>{% endif %}
+      {% if r.arguments %}<pre>{{ r.arguments }}</pre>{% endif %}
+    </details>{% endif %}</td>
+  </tr>
+  {% else %}
+  <tr><td colspan="9" class="empty">No matching rows.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

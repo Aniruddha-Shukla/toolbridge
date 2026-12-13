@@ -25,6 +25,7 @@ config/            users.yaml (API key hashes -> user, role) and policies.yaml (
 tools/             generated registry.json and its JSON Schema; never hand-edit registry.json
 connectors/        code that talks to target systems: Postgres, HTTP (ERPNext spec and setup)
 evals/             plain-language tasks with expected tool + args; eval runner and results
+deploy/            one-time setup of the deployed (Render) database; Dockerfile and render.yaml at the root
 tests/             pytest tests, mirroring the folders above (tests/gateway/, tests/generator/, ...)
 ```
 
@@ -51,6 +52,11 @@ uv run python -m gateway.db          # create the gateway's tables and tb_gatewa
 uv run uvicorn gateway.main:app --host 127.0.0.1 --port 8000   # run the gateway (Phase 3)
 uv run python -m gateway.auth new-key <user> --role viewer|sales|admin   # prints a key once
 TOOLBRIDGE_API_KEY=<admin key> uv run python -m gateway.approvals list|show|approve|reject <id>
+# admin UI (approvers only): http://127.0.0.1:8000/admin                       (Phase 8)
+uv run python -m evals.latency                 # gateway overhead -> evals/results/latency.json
+uv run python -m evals.results_table --write   # README results tables from evals/results/
+docker build -t toolbridge .                   # the deployable image (no secrets inside)
+uv run python -m deploy.render_setup --env-file .env.render   # one-time Render DB setup
 ```
 
 ```bash

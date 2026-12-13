@@ -6,7 +6,7 @@ config/policies.yaml; the format and why we chose YAML over Open Policy Agent ar
 ADR 0008, the unmasked-PII setting in ADR 0010.
 
 A call is allowed only if some rule matches all three of: role, access ("read" or
-"write") and tool name (exact or a shell-style pattern like "search_*"). There are no
+"write") and tool name (exact or a shell-style pattern like "demo_search_*"). There are no
 "deny" rules and no rule order to reason about: no match means no.
 """
 

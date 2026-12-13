@@ -105,7 +105,8 @@ def test_each_role_sees_only_the_tools_it_may_call(gateway_url, test_keys):
     viewer = list_tool_names(gateway_url, test_keys["vera"])
     sales = list_tool_names(gateway_url, test_keys["sam"])
     admin = list_tool_names(gateway_url, test_keys["ada"])
-    assert len(viewer) == 10 and not any(n.startswith(("create_", "update_")) for n in viewer)
+    assert len(viewer) == 10
+    assert not any(n.startswith(("demo_create_", "demo_update_")) for n in viewer)
     assert len(sales) == 13 and "demo_update_customers" not in sales
     assert len(admin) == 14
     assert list_tool_names(gateway_url, test_keys["ivy"]) == set()

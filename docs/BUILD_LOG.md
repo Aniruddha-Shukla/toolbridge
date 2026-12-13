@@ -489,3 +489,80 @@ underscore prefix for tool names.
   the integration tests use.
 - Upgrading the ERPNext image means re-checking the spec against the DocType metadata.
 - Sales orders are created as Draft; submitting them is not a tool.
+
+## 2026-12-13: Phase 8, admin UI, latency, deployment, final README
+
+Branch `phase-8`. The user chose FastAPI + HTMX for the admin UI and Render for hosting;
+the Render account and the deploy itself are theirs.
+
+**What changed**
+- Per-stage timing in `gateway/pipeline.py`: a small `StageTimer` (policy, approval
+  request, execute, masking, audit, total) and an optional `on_timings` hook, off in
+  production. The policy part of `_run` moved into `_check` so it can be timed as a unit.
+- `evals/latency.py`: 200 read calls (after 20 warm-up) three ways, one at a time, as a
+  viewer: the Postgres connector alone, `pipeline.run_call` with per-stage times, and a
+  real MCP client over HTTP to uvicorn. Nearest-rank p50/p95 in `evals/results/latency.json`.
+- Admin UI `gateway/admin/` (ADR 0016): approvals with approve/reject (HTMX, falls back to
+  plain forms), audit log with filters (bound parameters), tools with the roles allowed to
+  call them, the policy file. Approver roles only; in-memory session token in an
+  HttpOnly, SameSite=Strict cookie; CSRF token on every POST; strict CSP. HTMX 2.0.11 is
+  vendored, checked against npm's sha512. The interactive `/docs` pages are turned off.
+- Deployment (ADR 0017): two-stage `Dockerfile` (non-root, `--no-dev`, allow-list
+  `.dockerignore`), `render.yaml` (Docker web service + Postgres 16, free, singapore), and
+  `deploy/render_setup.py`, which sets up the managed database from the laptop over TLS.
+  `TOOLBRIDGE_PUBLIC_HOST` lets the MCP SDK's Host check accept the deployed hostname;
+  `PGSSLMODE` (libpq) is documented. `.env.render.example` is the deploy env template.
+- README rewritten: problem, demo table (the GIF is still to record; shot list in
+  `docs/DEMO.md`), mermaid diagram, quick start, results, deploy steps, limitations, next
+  steps. Its results tables are generated from `evals/results/` by
+  `evals/results_table.py`, and a test fails if they drift.
+- Dependencies: `jinja2` and `python-multipart` are now direct (they were only transitive);
+  `httpx` moved from dev to runtime (see below). Gateway version 0.8.0.
+- Fixed in passing: two tests checked for unprefixed `create_`/`update_` names and passed
+  vacuously after the Phase 7 rename. `tests/test_no_secrets.py` failed in a fresh clone
+  for optional keys left at their placeholder.
+
+**How it was verified**
+- Latency (sequential, this laptop, Postgres in Docker): gateway overhead p50 4.01 ms,
+  p95 16.13 ms; over MCP/HTTP vs the query alone p50 7.04 ms, p95 17.36 ms. Target p95 <
+  50 ms met. Masking dominates the p95 (searches return up to 20 rows); policy < 0.2 ms.
+- Admin UI tests (`tests/gateway/test_admin_ui.py`, 11): pages need a session; viewer and
+  sales get 403 and unknown keys 401, all audited without the key; cookie flags; an admin
+  approves a sales request end to end and the order changes; no CSRF token means nothing
+  is approved; self-approval refused; reject; SQL-ish filter values match nothing;
+  security headers; sign-out. In the browser pane: sign-in, the approvals card, an HTMX
+  reject swapping the card in place, audit filter and tools page, with no console (CSP)
+  errors.
+- Host check tests (12): the public host and localhost accepted, other Hosts 421, other
+  Origins 403, and hostname parsing.
+- Image: built; none of the 16 `.env` secret values appear in `docker history` or in any
+  file in the image; no `.env` or users file inside; runs as `toolbridge`; 685 MB (Presidio's
+  spaCy/numpy/phonenumbers); about 130 MB of memory. Running it with only runtime variables:
+  health 200; no key 401; public Host 200, foreign Host 421; viewer results masked; viewer
+  write refused; viewer key refused by the admin UI (403); without the users file it does
+  not start. The first container runs found two real bugs: `httpx` was a dev-only
+  dependency, and `generator/registry_schema.json` was missing from the image.
+- Render rehearsal: a fresh Postgres 16 whose admin has only CREATEDB and CREATEROLE (not
+  superuser) and owns `toolbridge`, like a managed database. `deploy.render_setup` ran
+  twice (create, then re-run), refused an env file missing a value and an admin without
+  CREATEROLE. Least privilege held: reader cannot INSERT, writer cannot DELETE, gateway
+  cannot DELETE audit rows, neither crosses databases. The image served a tool call from it
+  and wrote one audit row.
+- `render.yaml` validates against Render's published JSON Schema (which also rejects a
+  wrong region or database property).
+- Newcomer check: a fresh clone in another folder, following the README's quick start
+  word for word (only passwords and a free port set): Postgres healthy, seed, gateway DB,
+  569 passed / 14 skipped, keys made, viewer search masked, sales update pending, admin
+  sign-in, sales sign-in 403, approvals CLI lists it. Torn down afterwards.
+- `uv run pytest`: 586 passed (39 s). `ruff check .` and `ruff format --check .` clean.
+  `generator.generate --check` and `evals.results_table --check` up to date.
+
+**Open issues**
+- Not yet deployed: needs the author's Render account (README "Deploy"). Then check
+  acceptance item 3 on the real service: HTTPS, Claude Code connects with the viewer key,
+  auth required; and add the URL and the public viewer key to the README.
+- The demo GIF is not recorded yet (`docs/DEMO.md`).
+- Render's docs do not say what the default database user may do; the setup script checks
+  CREATEDB/CREATEROLE and stops clearly if they are missing.
+- The free Render database expires after 30 days.
+- Still open from Phase 7: re-run the tool-selection evals with the `demo_` names.

@@ -1,10 +1,11 @@
 # ToolBridge architecture
 
-> Status: **Phases 1-7 built** (demo database and an optional local ERPNext; generators
+> Status: **Phases 1-8 built** (demo database and an optional local ERPNext; generators
 > for a Postgres schema and an OpenAPI spec -> `tools/registry.json`; MCP gateway at
 > `http://127.0.0.1:8000/mcp` with API-key auth, default-deny policy, write approvals, an
-> append-only audit log and Presidio-based PII masking; tool-selection evals). Phase 8 is planned;
-> the table at the bottom shows which phase creates each module. Update this file whenever
+> append-only audit log and Presidio-based PII masking; tool-selection evals; an admin UI
+> at `/admin`, per-stage latency measurement, and a Docker image with a Render Blueprint).
+> The table at the bottom shows which phase created each module. Update this file whenever
 > a module is added, moved or renamed.
 
 ## The big picture
@@ -98,19 +99,45 @@ sequenceDiagram
     participant Agent as Agent (role: sales)
     participant GW as Gateway pipeline
     participant DB as toolbridge DB
-    participant Approver as Approver (role: admin, via CLI)
+    participant Approver as Approver (role: admin, CLI or /admin)
     participant Target as customer_demo
 
     Agent->>GW: call update_orders(id=42, status="shipped")
     GW->>Target: SELECT the rows the write would touch (as tb_reader)
     GW->>DB: INSERT approvals (status=pending, SQL + parameters + rows, args)
     GW-->>Agent: pending, approval_id=7, preview
-    Approver->>GW: python -m gateway.approvals approve 7 (a different user)
+    Approver->>GW: approve 7: CLI or the admin UI's button (a different user)
     GW->>DB: UPDATE approvals SET status=approved WHERE id=7 AND status=pending (the claim)
     GW->>Target: run the write in one transaction (as tb_writer, parameterised)
     GW->>DB: UPDATE approvals SET status=executed (or failed)
     Note over GW,DB: Each step above writes its own audit_log row
 ```
+
+The admin UI (Phase 8, ADR 0016) is a second door to the same code: its Approve button
+calls `Approvals.approve()` exactly as the CLI does, with the signed-in approver as the
+caller, so the same checks (approver role, not your own request, run once) and audit rows
+apply. It is server-rendered by the gateway itself (Jinja2 + HTMX), behind its own sign-in
+with the same API keys; only `approver_roles` may sign in.
+
+## Deployment (Phase 8)
+
+```mermaid
+flowchart LR
+    client["Claude Code / browser"] -- "HTTPS<br/>toolbridge-demo.onrender.com" --> web
+    subgraph render["Render (free plan, region singapore)"]
+        web["Web service: Docker image<br/>non-root, no secrets inside<br/>users.yaml = Secret File"]
+        pg[("Managed Postgres 16<br/>customer_demo + toolbridge")]
+        web -- "private network<br/>tb_reader / tb_writer / tb_gateway" --> pg
+    end
+    laptop["Author's laptop<br/>deploy/render_setup.py"] -. "once, TLS required<br/>database admin" .-> pg
+```
+
+The image (`Dockerfile`) holds code, the generated registry and the policy; everything
+secret comes from Render at runtime. The service is given the database's host and port and
+the three gateway role passwords, never the admin's credentials: the one-time setup (seed,
+roles, gateway tables) runs from the laptop, because the free plan has no shell. The MCP
+endpoint's DNS-rebinding check accepts `TOOLBRIDGE_PUBLIC_HOST` besides localhost
+(ADR 0017).
 
 ## Where things live
 
@@ -158,8 +185,16 @@ sequenceDiagram
 | ERPNext containers (optional profile `erpnext`) | `docker-compose.yml` | developer (`docker compose --profile erpnext up -d`) | 7 |
 | ERPNext setup: wizard, service accounts, keys into `.env` | `connectors/erpnext/setup.py` | developer (`python -m connectors.erpnext.setup`) | 7 |
 | ERPNext fake data (Faker `en_IN`, fixed seed) | `demo_db/erpnext_seed.py` | `connectors/erpnext/setup.py` | 7 |
-| Admin UI (approvals queue, audit viewer) | `gateway/admin/` | browser | 8 |
+| Admin UI: sign-in, approvals, audit log, tools, policy | `gateway/admin/__init__.py` | `gateway/main.py` (router at `/admin`); browser | 8 |
+| Admin UI templates and static files (vendored HTMX, CSS) | `gateway/admin/templates/`, `gateway/admin/static/` | `gateway/admin/__init__.py` | 8 |
+| Per-stage timing (`StageTimer`, `on_timings` hook) | `gateway/pipeline.py` | `evals/latency.py` | 8 |
+| Latency benchmark: direct vs pipeline vs MCP over HTTP -> `evals/results/latency.json` | `evals/latency.py` | developer (`python -m evals.latency`) | 8 |
+| README results tables from `evals/results/` | `evals/results_table.py` | developer (`--write`), `tests/evals` (`--check`) | 8 |
+| Container image (no secrets; allow-list `.dockerignore`) | `Dockerfile`, `.dockerignore` | `docker build`, Render | 8 |
+| Render Blueprint (web service + managed Postgres) | `render.yaml` | Render | 8 |
+| One-time setup of the deployed database | `deploy/render_setup.py` | developer (`python -m deploy.render_setup`) | 8 |
+| Demo GIF shot list | `docs/DEMO.md` | developer | 8 |
 | Tests | `tests/<area>/test_*.py` | pytest | every phase |
 
-File names for Phases 4-8 are the plan, not a promise: when a phase changes them, it
-updates this table.
+Every module in this table exists; when a module is added, moved or renamed, its row
+changes in the same commit.

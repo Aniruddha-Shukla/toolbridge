@@ -1,9 +1,11 @@
-"""The FastAPI app: health check plus the MCP endpoint behind an API-key gate. Started by:
+"""The FastAPI app: health check, the admin UI, and the MCP endpoint behind an API-key
+gate. Started by:
 
     uv run uvicorn gateway.main:app --host 127.0.0.1 --port 8000
 
 The MCP endpoint is served at  http://127.0.0.1:8000/mcp  (Streamable HTTP). Every
-request to it needs `Authorization: Bearer <api key>` (keys: gateway/auth.py).
+request to it needs `Authorization: Bearer <api key>` (keys: gateway/auth.py). The admin
+UI is at  http://127.0.0.1:8000/admin  (gateway/admin, approvers only).
 
 At startup it loads the registry, policy and users (a malformed file stops it), checks
 every tool's table and columns exist, and refuses to start otherwise.
@@ -16,13 +18,36 @@ from contextlib import asynccontextmanager
 
 import anyio
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
+from mcp.server.transport_security import TransportSecuritySettings
 from starlette.requests import Request
 
+from gateway.admin import ADMIN_DIR, build_admin_router
 from gateway.audit import AuditLog, AuditRecord
 from gateway.auth import Authenticator
 from gateway.mcp_server import build_mcp_server
 from gateway.settings import Settings
 from gateway.wiring import build_gateway
+
+
+def host_check(public_host: str | None) -> TransportSecuritySettings:
+    """The MCP SDK's DNS-rebinding protection: /mcp answers only requests whose Host (and
+    Origin, when a browser sends one) is localhost or our own public hostname. The SDK
+    enables this itself only for localhost, so a deployed gateway must name its host."""
+    hosts = ["127.0.0.1:*", "localhost:*", "[::1]:*"]
+    origins = ["http://127.0.0.1:*", "http://localhost:*", "http://[::1]:*"]
+    if public_host:
+        hosts.append(public_host)
+        origins.append(f"https://{public_host}")
+    return TransportSecuritySettings(
+        enable_dns_rebinding_protection=True, allowed_hosts=hosts, allowed_origins=origins
+    )
+
+
+ADMIN_CSP = (
+    "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; "
+    "frame-ancestors 'none'; form-action 'self'; base-uri 'none'"
+)
 
 
 class ApiKeyGate:
@@ -93,7 +118,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     mcp_server = build_mcp_server(gateway.pipeline)
     # Stateless: every request stands alone, so more gateway copies can run behind a
     # load balancer later. JSON responses: our tools answer in one message, no streaming.
-    mcp_app = mcp_server.streamable_http_app(stateless_http=True, json_response=True)
+    mcp_app = mcp_server.streamable_http_app(
+        stateless_http=True,
+        json_response=True,
+        transport_security=host_check(gateway.settings.public_host),
+    )
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -104,14 +133,37 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             yield
         gateway.close()
 
-    app = FastAPI(title="ToolBridge", version="0.7.0", lifespan=lifespan)
+    app = FastAPI(
+        title="ToolBridge",
+        version="0.8.0",
+        lifespan=lifespan,
+        # No interactive API docs: the only API is MCP, and /docs would load scripts
+        # from a CDN.
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
+    )
+
+    @app.middleware("http")
+    async def admin_security_headers(request: Request, call_next):
+        response = await call_next(request)
+        if request.url.path.startswith("/admin"):
+            # Only our own scripts and styles; no framing (clickjacking); forms post here.
+            response.headers["Content-Security-Policy"] = ADMIN_CSP
+            response.headers["X-Content-Type-Options"] = "nosniff"
+            response.headers["Referrer-Policy"] = "no-referrer"
+            response.headers["Cache-Control"] = "no-store"
+        return response
 
     @app.get("/healthz")
     def healthz() -> dict:
         # Public on purpose: says the gateway is up and how many tools it has, nothing more.
         return {"status": "ok", "tools": len(gateway.registry.tools)}
 
-    # Mounted last so /healthz above wins; the MCP app itself serves the /mcp path.
+    app.include_router(build_admin_router(gateway))
+    app.mount("/admin/static", StaticFiles(directory=ADMIN_DIR / "static"), name="admin-static")
+
+    # Mounted last so the routes above win; the MCP app itself serves the /mcp path.
     app.mount("/", ApiKeyGate(mcp_app, gateway.authenticator, gateway.audit))
     return app
 

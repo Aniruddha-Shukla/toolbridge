@@ -1,0 +1,35 @@
+{# Layout for every admin page. Rendered by gateway/admin/__init__.py; Jinja escapes values. #}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}ToolBridge admin{% endblock %}</title>
+  <link rel="stylesheet" href="/admin/static/admin.css">
+  {# HTMX would add a <style> tag for its loading indicators; the CSP allows no inline styles. #}
+  <meta name="htmx-config" content='{"includeIndicatorStyles": false}'>
+  <script src="/admin/static/htmx-2.0.11.min.js" defer></script>
+</head>
+<body>
+  <header>
+    <strong>ToolBridge admin</strong>
+    {% if session %}
+    <nav>
+      <a href="/admin/approvals">Approvals</a>
+      <a href="/admin/audit">Audit log</a>
+      <a href="/admin/tools">Tools</a>
+      <a href="/admin/policy">Policy</a>
+    </nav>
+    <form method="post" action="/admin/logout" class="who">
+      <span>{{ session.caller.user }} ({{ session.caller.role }})</span>
+      <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+      <button type="submit">Sign out</button>
+    </form>
+    {% endif %}
+  </header>
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+  <footer>All data is fake demo data.</footer>
+</body>
+</html>

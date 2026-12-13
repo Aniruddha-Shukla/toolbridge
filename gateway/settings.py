@@ -8,6 +8,7 @@ settings are only required when it includes erpnext.
 """
 
 import os
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -21,6 +22,7 @@ DEFAULT_POLICIES_FILE = REPO_ROOT / "config" / "policies.yaml"
 # The gateway's own database (audit_log, approvals), in the same Postgres container.
 GATEWAY_DB = "toolbridge"
 DEFAULT_SYSTEMS = "demo"
+HOSTNAME = re.compile(r"^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$")
 
 
 def require_env(name: str) -> str:
@@ -58,6 +60,9 @@ class Settings:
     gateway_db_user: str  # INSERT-only on audit_log, read/write on approvals
     gateway_db_password: str
     erpnext: HttpServiceAccounts | None  # None unless "erpnext" is in systems
+    # The public hostname when deployed (e.g. toolbridge-demo.onrender.com), allowed in the
+    # MCP endpoint's Host check. None locally, where only localhost is allowed.
+    public_host: str | None = None
 
 
 def load_settings() -> Settings:
@@ -77,7 +82,21 @@ def load_settings() -> Settings:
         gateway_db_user="tb_gateway",
         gateway_db_password=require_env("TB_GATEWAY_PASSWORD"),
         erpnext=erpnext_settings() if "erpnext" in systems else None,
+        public_host=parse_public_host(os.environ.get("TOOLBRIDGE_PUBLIC_HOST", "")),
     )
+
+
+def parse_public_host(value: str) -> str | None:
+    """A bare hostname such as toolbridge-demo.onrender.com: no scheme, port or path."""
+    value = value.strip().lower()
+    if not value:
+        return None
+    if not HOSTNAME.match(value):
+        raise RuntimeError(
+            f"TOOLBRIDGE_PUBLIC_HOST must be a bare hostname like example.onrender.com, "
+            f"got {value!r}"
+        )
+    return value
 
 
 def parse_systems(text: str) -> list[str]:

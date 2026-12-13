@@ -16,6 +16,15 @@ ENV_VALUES = dotenv_values(PROJECT_ROOT / ".env")
 # Every .env variable whose name says it holds a password or a key.
 SECRET_VARS = sorted(name for name in ENV_VALUES if "PASSWORD" in name or "KEY" in name)
 SKIPPED_DIRS = {".venv", ".git", "__pycache__", ".pytest_cache", ".ruff_cache"}
+# The passwords the quick start needs. Optional features' keys (Gemini, ERPNext) may stay
+# at their .env.example placeholder until you use them: a placeholder is not a secret.
+REQUIRED_SECRETS = [
+    "POSTGRES_ADMIN_PASSWORD",
+    "TB_READER_PASSWORD",
+    "TB_WRITER_PASSWORD",
+    "TB_GATEWAY_PASSWORD",
+]
+PLACEHOLDER_PREFIX = "change-me"
 
 
 def project_files() -> list[Path]:
@@ -34,15 +43,21 @@ def test_env_file_is_git_ignored():
 
 
 def test_the_expected_secrets_are_checked():
-    for name in ["POSTGRES_ADMIN_PASSWORD", "TB_READER_PASSWORD", "TB_WRITER_PASSWORD"]:
+    for name in REQUIRED_SECRETS:
         assert name in SECRET_VARS
-    assert "TB_GATEWAY_PASSWORD" in SECRET_VARS
+
+
+@pytest.mark.parametrize("env_var", REQUIRED_SECRETS)
+def test_required_passwords_are_not_placeholders(env_var):
+    value = ENV_VALUES.get(env_var) or ""
+    assert value, f"{env_var} is empty in .env"
+    assert not value.startswith(PLACEHOLDER_PREFIX), f"{env_var} in .env is still the placeholder"
 
 
 @pytest.mark.parametrize("env_var", SECRET_VARS)
 def test_secret_does_not_appear_in_any_project_file(env_var):
     secret = ENV_VALUES[env_var]
-    assert secret, f"{env_var} is empty in .env"
-    assert not secret.startswith("change-me"), f"{env_var} in .env is still the placeholder"
+    if not secret or secret.startswith(PLACEHOLDER_PREFIX):
+        pytest.skip(f"{env_var} is not set up (placeholder): nothing secret to look for")
     for path in project_files():
         assert secret not in path.read_text(errors="ignore"), f"{env_var} found in {path}"

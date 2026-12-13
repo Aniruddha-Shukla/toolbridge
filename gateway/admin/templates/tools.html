@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Tools</h1>
+<p>Generated into <code>tools/registry.json</code>; the roles column comes from
+<code>config/policies.yaml</code> (default-deny). Write tools only ever create a pending approval.</p>
+{% for name, info in systems.items() %}
+<h2>{{ name }} <small>({{ info.kind }})</small></h2>
+<table>
+  <thead><tr><th>Tool</th><th>Access</th><th>Roles that may call it</th><th>Description</th></tr></thead>
+  <tbody>
+  {% for t in tools if t.system == name %}
+  <tr><td><code>{{ t.name }}</code></td><td>{{ t.access }}</td><td>{{ t.roles | join(", ") or "nobody" }}</td>
+      <td><details><summary>show</summary>{{ t.description }}</details></td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endfor %}
+{% endblock %}

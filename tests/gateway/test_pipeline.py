@@ -18,7 +18,7 @@ def visible_names(pipeline, caller) -> set[str]:
 def test_viewer_sees_only_read_tools(pipeline, callers):
     names = visible_names(pipeline, callers["vera"])
     assert len(names) == 10
-    assert not any(name.startswith(("create_", "update_")) for name in names)
+    assert not any(name.startswith(("demo_create_", "demo_update_")) for name in names)
 
 
 def test_sales_sees_reads_and_its_three_writes(pipeline, callers):
@@ -88,3 +88,35 @@ def test_customers_with_more_than_five_orders_can_be_found(pipeline, callers):
     assert busy
     customer = pipeline.run_call(callers["vera"], "demo_get_customers_by_id", {"id": busy[0]})
     assert customer["rows"][0]["id"] == busy[0]
+
+
+# --- per-stage timings (Phase 8 latency report) -------------------------------------
+
+
+@pytest.fixture
+def timings(pipeline):
+    """Collects (tool, stages) for every call while a test runs."""
+    collected = []
+    pipeline.on_timings = lambda tool, stages: collected.append((tool, stages))
+    yield collected
+    pipeline.on_timings = None
+
+
+def test_a_read_is_timed_in_every_stage(pipeline, callers, timings):
+    pipeline.run_call(callers["vera"], "demo_search_products", {"limit": 3})
+    tool, stages = timings[0]
+    assert tool == "demo_search_products"
+    assert set(stages) == {"policy", "execute", "masking", "audit", "total"}
+    assert all(ms >= 0 for ms in stages.values())
+    assert stages["total"] >= sum(ms for name, ms in stages.items() if name != "total")
+
+
+def test_a_refused_call_is_timed_without_execute(pipeline, callers, timings):
+    with pytest.raises(ToolCallError):
+        pipeline.run_call(callers["vera"], "demo_create_orders", {"customer_id": 1})
+    assert set(timings[0][1]) == {"policy", "masking", "audit", "total"}
+
+
+def test_a_write_is_timed_as_an_approval_request(pipeline, callers, timings):
+    pipeline.run_call(callers["ada"], "demo_update_orders", {"id": 1, "status": "shipped"})
+    assert "approval_request" in timings[0][1] and "execute" not in timings[0][1]

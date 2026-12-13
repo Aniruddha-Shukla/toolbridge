@@ -1,0 +1,48 @@
+# Render Blueprint for the public ToolBridge demo (ADR 0017): the gateway as a Docker web
+# service plus a managed Postgres, both on the free plan, demo data only. The README's
+# "Deploy" section walks through it. The database is set up once from your laptop with
+#   uv run python -m deploy.render_setup --env-file .env.render
+# The service gets only the three gateway role passwords, never the database admin's.
+services:
+  - type: web
+    name: toolbridge-demo
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /healthz
+    envVars:
+      # Internal hostname and port of the database below (Render's private network).
+      - key: POSTGRES_HOST
+        fromDatabase:
+          name: toolbridge-db
+          property: host
+      - key: POSTGRES_PORT
+        fromDatabase:
+          name: toolbridge-db
+          property: port
+      # The same three passwords as in your .env.render. Render asks for them once.
+      - key: TB_READER_PASSWORD
+        sync: false
+      - key: TB_WRITER_PASSWORD
+        sync: false
+      - key: TB_GATEWAY_PASSWORD
+        sync: false
+      # This service's own hostname, e.g. toolbridge-demo.onrender.com (no https://).
+      - key: TOOLBRIDGE_PUBLIC_HOST
+        sync: false
+      - key: TOOLBRIDGE_SYSTEMS
+        value: demo
+      # A Secret File named users.yaml, added in the dashboard (Environment > Secret
+      # Files): the public viewer key's hash and your own admin key's hash.
+      - key: TOOLBRIDGE_USERS_FILE
+        value: /etc/secrets/users.yaml
+
+databases:
+  - name: toolbridge-db
+    databaseName: toolbridge
+    user: tb_admin
+    plan: free
+    region: singapore
+    postgresMajorVersion: "16"
