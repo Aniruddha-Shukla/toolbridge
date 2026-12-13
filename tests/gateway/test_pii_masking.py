@@ -130,6 +130,6 @@ def test_error_messages_are_masked(gw, callers):
 
 
 def test_masking_time_is_logged(gw, callers, caplog):
-    with caplog.at_level(logging.INFO, logger="toolbridge.pipeline"):
+    with caplog.at_level(logging.INFO, logger="gateway.pipeline"):
         gw.pipeline.run_call(callers["vera"], "search_customers", {"limit": 5})
     assert any("pii masking for search_customers took" in line for line in caplog.messages)

@@ -27,7 +27,7 @@ from gateway.pii.masking import PiiMasker
 from gateway.policy import Policy
 from gateway.registry import Registry, ToolDefinition
 
-logger = logging.getLogger("toolbridge.pipeline")
+logger = logging.getLogger(__name__)
 
 
 class ToolCallError(Exception):
