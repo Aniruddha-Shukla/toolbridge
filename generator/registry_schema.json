@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Aniruddha-Shukla/toolbridge/generator/registry_schema.json",
+  "title": "ToolBridge tool registry",
+  "description": "Format of tools/registry.json. Written by generator/sql_introspect.py, read by the gateway. Each tool is what an agent sees (name, description, input_schema) plus a binding that tells the gateway how to run it. The binding holds table and column names, never SQL text.",
+  "type": "object",
+  "required": ["registry_version", "source", "tools"],
+  "additionalProperties": false,
+  "properties": {
+    "registry_version": {
+      "description": "Bumped when this format changes in a way the gateway must know about.",
+      "const": 1
+    },
+    "source": {
+      "description": "Which system the tools were generated from.",
+      "type": "object",
+      "required": ["system", "kind", "database"],
+      "additionalProperties": false,
+      "properties": {
+        "system": {"description": "Short name of the customer system, e.g. demo.", "type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
+        "kind": {"enum": ["postgres"]},
+        "database": {"type": "string"}
+      }
+    },
+    "tools": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"$ref": "#/$defs/tool"}
+    }
+  },
+  "$defs": {
+    "tool": {
+      "type": "object",
+      "required": ["name", "description", "write", "input_schema", "binding"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "description": "Tool name. Allowed characters follow the MCP spec's tool-name guidance (letters, digits, _ - .), up to 128 characters.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.-]{1,128}$"
+        },
+        "description": {"type": "string", "minLength": 20},
+        "write": {"description": "true if the tool changes data. Write tools always go through approval (Phase 4).", "type": "boolean"},
+        "input_schema": {
+          "description": "JSON Schema for the tool's arguments, as sent to the agent.",
+          "type": "object",
+          "required": ["type", "properties", "additionalProperties"],
+          "properties": {
+            "type": {"const": "object"},
+            "properties": {"type": "object"},
+            "required": {"type": "array", "items": {"type": "string"}},
+            "additionalProperties": {"const": false}
+          }
+        },
+        "binding": {"$ref": "#/$defs/binding"}
+      }
+    },
+    "binding": {
+      "description": "How the gateway runs the tool. Names here are checked against the live schema before use.",
+      "type": "object",
+      "required": ["connector", "table", "operation", "primary_key", "columns"],
+      "additionalProperties": false,
+      "properties": {
+        "connector": {"enum": ["postgres"]},
+        "table": {"type": "string", "pattern": "^[a-z_][a-z0-9_]*$"},
+        "operation": {"enum": ["get_by_id", "search", "create", "update"]},
+        "primary_key": {"type": "string", "pattern": "^[a-z_][a-z0-9_]*$"},
+        "columns": {
+          "description": "Columns returned by reads, or written by create/update.",
+          "type": "array",
+          "minItems": 1,
+          "items": {"type": "string", "pattern": "^[a-z_][a-z0-9_]*$"}
+        },
+        "filters": {
+          "description": "Search tools only: which argument filters which column, and how.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["param", "column", "match"],
+            "additionalProperties": false,
+            "properties": {
+              "param": {"type": "string", "pattern": "^[a-z_][a-z0-9_]*$"},
+              "column": {"type": "string", "pattern": "^[a-z_][a-z0-9_]*$"},
+              "match": {
+                "description": "exact: column = value. contains: case-insensitive substring. from/to: column >= / <= value.",
+                "enum": ["exact", "contains", "from", "to"]
+              }
+            }
+          }
+        },
+        "max_limit": {"description": "Search tools only: the most rows one call may return.", "type": "integer", "minimum": 1, "maximum": 50}
+      }
+    }
+  }
+}
