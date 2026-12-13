@@ -1,0 +1,36 @@
+[project]
+name = "toolbridge"
+version = "0.1.0"
+description = "A gateway that turns an existing database or REST API into MCP tools AI agents can call safely."
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "faker>=40.69.0",
+    "psycopg[binary]>=3.3.10",
+    "python-dotenv>=1.2.4",
+]
+
+# No [build-system]: ToolBridge is run from the repo (`uv run python -m ...`), not
+# installed as a package, so uv treats it as a "virtual" project.
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# Make `import demo_db`, `import gateway`, ... work from tests without installing.
+pythonpath = ["."]
+# importlib mode stops pytest from putting tests/ on sys.path, where tests/demo_db
+# would shadow the real demo_db package.
+addopts = "--import-mode=importlib"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+# E/W pycodestyle, F pyflakes, I import order, B bugbear, UP pyupgrade.
+select = ["E", "W", "F", "I", "B", "UP"]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.7",
+]
