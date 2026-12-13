@@ -104,7 +104,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             yield
         gateway.close()
 
-    app = FastAPI(title="ToolBridge", version="0.5.0", lifespan=lifespan)
+    app = FastAPI(title="ToolBridge", version="0.7.0", lifespan=lifespan)
 
     @app.get("/healthz")
     def healthz() -> dict:
