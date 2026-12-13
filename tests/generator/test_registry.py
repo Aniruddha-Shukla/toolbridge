@@ -8,14 +8,21 @@ import json
 import pytest
 from jsonschema import Draft202012Validator
 
-from generator.generate import REGISTRY_FILE, generate, load_config, validate_registry
+from generator.generate import (
+    REGISTRY_FILE,
+    apply_overrides,
+    generate,
+    load_config,
+    load_overrides,
+    validate_registry,
+)
 
 DEMO_TABLES = ["customers", "invoices", "order_items", "orders", "products"]
 
 
 @pytest.fixture(scope="module")
 def generated_text(seed_counts) -> str:
-    return generate(load_config())
+    return generate(load_config(), load_overrides())
 
 
 @pytest.fixture(scope="module")
@@ -38,7 +45,7 @@ def test_committed_registry_is_up_to_date(generated_text):
 
 
 def test_generating_twice_gives_identical_text(generated_text):
-    assert generate(load_config()) == generated_text
+    assert generate(load_config(), load_overrides()) == generated_text
 
 
 @pytest.mark.parametrize("table", DEMO_TABLES)
@@ -77,3 +84,33 @@ def test_descriptions_have_an_example_call(tools):
 def test_status_filters_list_allowed_values(tools):
     status = tools["search_orders"]["input_schema"]["properties"]["status"]
     assert status["enum"] == ["pending", "confirmed", "shipped", "delivered", "cancelled"]
+
+
+def test_overrides_change_only_descriptions(registry):
+    changed = json.loads(json.dumps(registry))
+    apply_overrides(changed, {"search_orders": "  Find orders by customer, date or status.  "})
+    before = {tool["name"]: tool for tool in registry["tools"]}
+    after = {tool["name"]: tool for tool in changed["tools"]}
+    assert after["search_orders"]["description"] == "Find orders by customer, date or status."
+    after["search_orders"]["description"] = before["search_orders"]["description"]
+    assert after == before  # names, schemas, bindings and other tools untouched
+
+
+def test_override_for_an_unknown_tool_is_an_error(registry):
+    with pytest.raises(ValueError, match="unknown tools"):
+        apply_overrides(json.loads(json.dumps(registry)), {"delete_customers": "Deletes."})
+
+
+@pytest.mark.parametrize(
+    "content",
+    ["[]", "tools: [a, b]", "tools: {}\nextra: 1", "tools:\n  search_orders: ''"],
+)
+def test_malformed_overrides_file_is_an_error(tmp_path, content):
+    path = tmp_path / "overrides.yaml"
+    path.write_text(content)
+    with pytest.raises(ValueError):
+        load_overrides(path)
+
+
+def test_missing_overrides_file_means_no_overrides(tmp_path):
+    assert load_overrides(tmp_path / "missing.yaml") == {}

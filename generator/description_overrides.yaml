@@ -1,0 +1,10 @@
+# Tool descriptions that replace the generated ones. Read by generator/generate.py.
+#
+# Written by generator/describe_tools.py from tool-selection eval failures on the *dev*
+# tasks only (evals/tasks.yaml), then reviewed by a person before regenerating
+# tools/registry.json. Only descriptions can be overridden: tool names, input schemas and
+# bindings always come from the database and generator/config.yaml (ADR 0012).
+#
+# Format:  tool_name: "New description."  An unknown tool name is an error.
+
+tools: {}
