@@ -1,19 +1,26 @@
 """The path every tool call takes through the gateway. Called by gateway.mcp_server.
 
-This file knows nothing about MCP: it takes a tool name and arguments and returns rows,
-so it can be tested directly. The full pipeline (docs/ARCHITECTURE.md) is:
+This file knows nothing about MCP or HTTP: it takes a caller, a tool name and arguments,
+and returns a plain dict, so it can be tested directly. The full pipeline
+(docs/ARCHITECTURE.md) is:
 
     1 auth -> 2 policy -> 3 approvals (writes) -> 4 execute -> 5 PII masking -> 6 audit
 
-Phase 3 runs step 4 only, for read tools. Auth, policy, approvals and audit arrive in
-Phase 4, PII masking in Phase 5. Until then the gateway listens on 127.0.0.1 only.
+Step 1 (auth) happens before this, at the HTTP gate in gateway.main, which turns the API
+key into a `Caller` or answers 401. Step 5 (PII masking) arrives in Phase 5.
+Step 6 (audit) runs in a `finally`, so every call is logged: allowed, refused or failed.
 """
 
+import time
 from dataclasses import dataclass
 
 from jsonschema import Draft202012Validator, FormatChecker
 
-from connectors.postgres import PostgresConnector
+from connectors.postgres import NoSuchRow, PostgresConnector
+from gateway.approvals import Approvals
+from gateway.audit import AuditLog, AuditRecord
+from gateway.auth import Caller
+from gateway.policy import Policy
 from gateway.registry import Registry, ToolDefinition
 
 
@@ -21,27 +28,81 @@ class ToolCallError(Exception):
     """A call the gateway refuses or cannot run. The message is safe to show the agent."""
 
 
+def access_of(tool: ToolDefinition) -> str:
+    return "write" if tool.write else "read"
+
+
 @dataclass
 class Pipeline:
     registry: Registry
-    connector: PostgresConnector
+    reader: PostgresConnector  # tb_reader: SELECT only
+    policy: Policy
+    approvals: Approvals
+    audit: AuditLog
 
-    def visible_tools(self) -> list[ToolDefinition]:
-        """Tools an agent may see. Phase 3: read tools only."""
-        return self.registry.read_tools()
-
-    def run_call(self, tool_name: str, arguments: dict) -> list[dict]:
+    def is_allowed(self, caller: Caller, tool_name: str) -> bool:
+        """Unknown tool or no matching policy rule -> False (default-deny)."""
         tool = self.registry.tools.get(tool_name)
         if tool is None:
-            raise ToolCallError(f"Unknown tool: {tool_name}")
-        if tool.write:
-            # Write tools only ever run through an approval (Phase 4). Until that
-            # exists, they are not served at all.
-            raise ToolCallError(f"{tool_name} changes data and is not enabled yet.")
+            return False
+        return self.policy.is_allowed(caller.role, tool.name, access_of(tool))
 
-        check_arguments(tool, arguments)
+    def visible_tools(self, caller: Caller) -> list[ToolDefinition]:
+        """Only the tools this caller may call: a viewer never even sees write tools."""
+        return [tool for tool in self.registry.tools.values() if self.is_allowed(caller, tool.name)]
+
+    def run_call(self, caller: Caller, tool_name: str, arguments: dict) -> dict:
+        record = AuditRecord(caller.user, caller.role, tool_name, arguments)
+        started = time.perf_counter()
+        try:
+            return self._run(caller, tool_name, arguments, record)
+        except ToolCallError as error:
+            record.error = str(error)
+            raise
+        except Exception as error:
+            record.status = "error"
+            record.error = f"{type(error).__name__}: {error}"
+            raise
+        finally:
+            record.latency_ms = round((time.perf_counter() - started) * 1000)
+            # If this write fails, its exception replaces the result: a call that cannot
+            # be audited does not succeed (fail closed).
+            self.audit.write(record)
+
+    def _run(self, caller: Caller, tool_name: str, arguments: dict, record: AuditRecord):
+        # 2. policy (default-deny). An unknown tool is refused the same way.
+        tool = self.registry.tools.get(tool_name)
+        if tool is not None:
+            record.access = access_of(tool)
+        if not self.is_allowed(caller, tool_name):
+            record.decision, record.status = "denied", "refused"
+            if tool is None:
+                raise ToolCallError(f"Unknown tool: {tool_name}")
+            raise ToolCallError(f"Role {caller.role!r} may not call {tool_name}")
+        record.decision = "allowed"
+
+        check_arguments(tool, arguments)  # raises ToolCallError; status stays "error"
         arguments = with_defaults(tool, arguments)
-        return self.connector.run_read(tool.binding, arguments)
+
+        # 3. approvals: a write only creates a pending request with a dry-run preview.
+        if tool.write:
+            try:
+                pending = self.approvals.request(caller, tool, arguments)
+            except NoSuchRow as error:
+                raise ToolCallError(str(error)) from error
+            record.decision, record.status = "pending_approval", "ok"
+            record.approval_id = pending["approval_id"]
+            return {
+                "status": "pending_approval",
+                "message": "Nothing has changed yet. An approver (admin) must approve "
+                f"request {pending['approval_id']} before this write runs.",
+                **pending,
+            }
+
+        # 4. execute a read as tb_reader.
+        rows = self.reader.run_read(tool.binding, arguments)
+        record.status = "ok"
+        return {"row_count": len(rows), "rows": rows}
 
 
 def check_arguments(tool: ToolDefinition, arguments: dict) -> None:
