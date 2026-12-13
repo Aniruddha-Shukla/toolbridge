@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Pending approvals</h1>
+<p>Writes wait here until an approver who did not ask for them approves or rejects them.
+Requests expire after 24 hours.</p>
+{% for a in approvals %}
+<article id="approval-{{ a.id }}" class="approval">
+  <h2>#{{ a.id }} <code>{{ a.tool }}</code></h2>
+  <p>Requested by {{ a.requested_by }} at {{ a.created_at }}; expires {{ a.expires_at }}.</p>
+  <details open><summary>Arguments</summary><pre>{{ a.arguments }}</pre></details>
+  <details><summary>Dry-run preview</summary><pre>{{ a.preview }}</pre></details>
+  <div class="actions">
+    {% for action in ["approve", "reject"] %}
+    <form method="post" action="/admin/approvals/{{ a.id }}/{{ action }}"
+          hx-post="/admin/approvals/{{ a.id }}/{{ action }}"
+          hx-target="#approval-{{ a.id }}" hx-swap="outerHTML"
+          {% if action == "approve" %}hx-confirm="Run this write now?"{% endif %}>
+      <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+      <button type="submit" class="{{ action }}">{{ action | capitalize }}</button>
+    </form>
+    {% endfor %}
+  </div>
+</article>
+{% else %}
+<p class="empty">Nothing is waiting for approval.</p>
+{% endfor %}
+{% endblock %}

@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Policy</h1>
+<p>Read-only view of <code>config/policies.yaml</code> as loaded at startup. Change it in the
+repository and restart the gateway.</p>
+<pre class="policy">{{ policy_text }}</pre>
+{% endblock %}

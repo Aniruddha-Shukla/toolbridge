@@ -1,0 +1,4 @@
+{# What replaces an approval card after approve/reject (HTMX). #}
+<article id="approval-{{ approval_id }}" class="decision {{ 'ok' if ok else 'bad' }}" role="status">
+  {{ message }}
+</article>

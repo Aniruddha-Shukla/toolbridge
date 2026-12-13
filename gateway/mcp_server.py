@@ -86,7 +86,7 @@ def build_mcp_server(pipeline: Pipeline) -> Server:
 
     return Server(
         "toolbridge",
-        version="0.7.0",
+        version="0.8.0",
         instructions=INSTRUCTIONS,
         on_list_tools=list_tools,
         on_call_tool=call_tool,
