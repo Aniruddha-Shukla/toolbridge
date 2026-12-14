@@ -139,6 +139,10 @@ roles, gateway tables) runs from the laptop, because the free plan has no shell.
 endpoint's DNS-rebinding check accepts `TOOLBRIDGE_PUBLIC_HOST` besides localhost
 (ADR 0017).
 
+After the setup the admin login is retired (Render's credential rotation revokes the
+original `tb_admin` user's login) and the database accepts no connections from outside
+Render, so the dotted laptop path above is closed until it is needed again.
+
 ## Where things live
 
 | Concern | Path | Called by | Phase |

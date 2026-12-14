@@ -586,3 +586,48 @@ attempt.
 - On the running gateway: a favicon request and a real browser sign-in added 0
   "unauthenticated" rows (2 per two page views before).
 - `uv run pytest`: 587 passed. `ruff check .` and `ruff format --check .` clean.
+
+## 2026-12-14: Deployed to Render
+
+Branch `docs-live-deploy` (docs only). The gateway is live at
+<https://toolbridge-demo.onrender.com>, built by Render from `main` at `4fed1f8` with the
+Blueprint in `render.yaml` (free web service and free Postgres 16, region singapore). The
+database expires on 2027-01-13 (free plan).
+
+**What was done**
+- Keys: viewer (`demo-public`), sales (`demo-sales`) and admin keys made on the laptop
+  with `gateway.auth new-key`; only their hashes went to Render, as the Secret File
+  `users.yaml`. The three `TB_*` role passwords were generated into `.env.render`
+  (git-ignored, mode 600) and entered in the Blueprint form by the author.
+- `uv run python -m deploy.render_setup --env-file .env.render` over TLS: created
+  `customer_demo` (200 customers, 100 products, 1000 orders, 3009 order items, 627
+  invoices) and, in `toolbridge`, the `audit_log` and `approvals` tables and the
+  `tb_gateway` role. Then a manual deploy.
+- Lock-down: the `tb_admin` password was shown on screen during setup, so the database
+  admin login was retired: a new default credential `tb_owner` was created and `tb_admin`
+  deleted (Render revokes the original user's login and keeps what it owns). The
+  `0.0.0.0/0` inbound rule was removed, so no outside address can connect.
+- README: live-demo line; deploy steps now make a sales key, say to copy the Password
+  field rather than the URL, and add step 6 (retire the admin login, block outside access).
+
+**How it was verified** (from the laptop, with an MCP client over Streamable HTTP, the
+transport Claude Code uses; keys read from a private file and never printed)
+- `GET /healthz`: 200, `{"status":"ok","tools":14}` (demo system only).
+- `POST /mcp` without a key: 401. `GET /favicon.ico`: 204.
+- Viewer: 10 tools, none of them writes; `demo_search_customers` for Mysuru returned
+  masked values (`+91XXXXXX7147`, `XXXXXX875G`, `y***@example.com`);
+  `demo_update_orders` refused: `Role 'viewer' may not call demo_update_orders`.
+- Sales: 13 tools; `demo_update_orders` on order 12 returned `pending_approval`.
+- Admin UI: sign-in with the admin key 303 with a session cookie; with the viewer key 403.
+- After the lock-down: logging in as `tb_admin` with the old password is refused; an
+  outside connection to the database is dropped; all the checks above pass again.
+- Phase 8 acceptance item 3 (HTTPS, MCP client connects, auth required) passes on the real
+  service; "no secrets in the image" was checked on the same Dockerfile in Phase 8.
+
+**Open issues**
+- Two pending approvals (#1, #2, order 12 to "shipped") were left by the checks, for the
+  author to approve and reject in the admin UI.
+- Claude Code itself has not been connected to the live URL yet (the same transport was
+  tested); the command is in the README.
+- The demo GIF is not recorded yet (`docs/DEMO.md`).
+- Still open from Phase 7: re-run the tool-selection evals with the `demo_` names.
