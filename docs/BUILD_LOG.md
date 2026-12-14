@@ -566,3 +566,23 @@ the Render account and the deploy itself are theirs.
   CREATEDB/CREATEROLE and stops clearly if they are missing.
 - The free Render database expires after 30 days.
 - Still open from Phase 7: re-run the tool-selection evals with the `demo_` names.
+
+## 2026-12-14: Fix, favicon requests filled the audit log
+
+Branch `fix-favicon-audit`. Running the gateway locally and opening the admin UI showed
+`GET /favicon.ico 401` in the log: every browser page view sent it through the API-key
+gate, which wrote an "unauthenticated" audit row for something that is not an access
+attempt.
+
+**What changed**
+- `gateway/main.py`: `/favicon.ico` answers 204 before the gate. Every other unknown path
+  still goes through the gate and is audited.
+- `tests/gateway/test_pipeline.py`: the Phase 8 timing test rejects the request it makes,
+  so running the tests no longer leaves a pending approval in the local database.
+
+**How it was verified**
+- New test: favicon 204 with no audit row; `/robots.txt` still 401 with one
+  "unauthenticated" row.
+- On the running gateway: a favicon request and a real browser sign-in added 0
+  "unauthenticated" rows (2 per two page views before).
+- `uv run pytest`: 587 passed. `ruff check .` and `ruff format --check .` clean.
